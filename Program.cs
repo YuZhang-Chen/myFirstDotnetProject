@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using myFirstDotnetProject.Data;
+using myFirstDotnetProject.Services;
+using myFirstDotnetProject.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +24,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         options.EnableDetailedErrors();
     }
 });
+
+builder.Services.AddScoped<IResearchHistoryService, ResearchHistoryService>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("postgresql");

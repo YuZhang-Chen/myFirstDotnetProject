@@ -1,4 +1,5 @@
 @model myFirstDotnetProject.ViewModels.HomeIndexViewModel
+@using myFirstDotnetProject.Models.Enums
 @{
     ViewData["Title"] = "首頁";
 }
@@ -6,36 +7,103 @@
 <div class="row justify-content-center">
     <div class="col-12 col-lg-9">
         <section class="text-center py-4">
-            <span class="badge bg-primary-subtle text-primary mb-2">Phase 1 開發環境就緒</span>
+            <span class="badge bg-primary-subtle text-primary mb-2">Phase 2 歷史紀錄已啟用</span>
             <h1 class="display-5 fw-bold mb-3">SAP Intelligence Hub</h1>
             <p class="lead text-muted mb-4">
                 AI 驅動的 SAP 技術研究整合平台，透過 Multi-Agent 協作自動蒐集、分析並產出可追溯來源的繁體中文研究報告。
             </p>
         </section>
 
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @errorMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+            </div>
+        }
+
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                @successMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+            </div>
+        }
+
         <section class="card shadow-sm mb-4">
             <div class="card-body p-4">
                 <h2 class="h5 card-title mb-3">開始新的 SAP 技術研究</h2>
-                <form onsubmit="return false;">
+                <form asp-controller="Research" asp-action="Create" method="post">
                     <div class="input-group input-group-lg">
                         <input type="text"
+                               name="Topic"
+                               value="@Model.Input.Topic"
                                class="form-control"
                                placeholder="例如：SAP S/4HANA Clean Core 轉型策略、SAP BTP 與 Joule 整合..."
                                aria-label="SAP 研究主題"
-                               disabled />
-                        <button class="btn btn-primary" type="button" disabled>開始研究</button>
+                               minlength="2"
+                               maxlength="300"
+                               required
+                               @(Model.IsDatabaseConnected ? null : "disabled") />
+                        <button class="btn btn-primary" type="submit" @(Model.IsDatabaseConnected ? null : "disabled")>
+                            開始研究
+                        </button>
                     </div>
                     <div class="form-text mt-2">
-                        研究任務執行、Multi-Agent 協作與歷史紀錄將於後續階段陸續啟用。
+                        Phase 2 送出主題後將立即寫入 PostgreSQL 並建立研究紀錄（狀態：等待中）；AI Multi-Agent 自動研究流程將於 Phase 3 起陸續串接。
                     </div>
                 </form>
+            </div>
+        </section>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h5 mb-0">最近研究紀錄</h2>
+                    <a class="btn btn-outline-primary btn-sm" asp-controller="Research" asp-action="History">
+                        查看全部歷史紀錄
+                    </a>
+                </div>
+
+                @if (Model.RecentSessions.Count == 0)
+                {
+                    <p class="text-muted mb-0">
+                        尚無研究紀錄。請在上方輸入一個 SAP 技術主題以建立第一筆研究。
+                    </p>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var item in Model.RecentSessions)
+                        {
+                            <a class="list-group-item list-group-item-action px-0 py-3"
+                               asp-controller="Research"
+                               asp-action="Detail"
+                               asp-route-id="@item.Id">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div class="fw-semibold text-dark">
+                                        #@item.Id @item.Topic
+                                    </div>
+                                    <span class="badge @item.Status.ToBadgeClass()">
+                                        @item.Status.ToDisplayName()
+                                    </span>
+                                </div>
+                                <div class="small text-muted mt-1 d-flex flex-wrap gap-3">
+                                    <span>階段：@item.CurrentStage.ToDisplayName()</span>
+                                    <span>進度：@item.ProgressPercentage%</span>
+                                    <span>建立時間：@item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</span>
+                                </div>
+                            </a>
+                        }
+                    </div>
+                }
             </div>
         </section>
 
         <section class="card shadow-sm">
             <div class="card-body p-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <h2 class="h6 mb-0">系統環境狀態（Phase 1）</h2>
+                    <h2 class="h6 mb-0">系統環境狀態</h2>
                     @if (Model.IsDatabaseConnected)
                     {
                         <span class="badge bg-success">PostgreSQL 已連線</span>

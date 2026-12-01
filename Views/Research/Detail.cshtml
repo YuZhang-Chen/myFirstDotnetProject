@@ -1,0 +1,155 @@
+@model myFirstDotnetProject.ViewModels.ResearchDetailViewModel
+@using myFirstDotnetProject.Models.Enums
+@{
+    ViewData["Title"] = $"研究詳情 #{Model.Id}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="text-muted">#@Model.Id</span>
+            <span class="badge @Model.Status.ToBadgeClass()">@Model.Status.ToDisplayName()</span>
+        </div>
+        <h1 class="h3 fw-bold mb-1">@Model.Topic</h1>
+        <div class="small text-muted d-flex flex-wrap gap-3">
+            <span>建立時間：@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+            @if (Model.CompletedAt.HasValue)
+            {
+                <span>完成時間：@Model.CompletedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+            }
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" asp-controller="Research" asp-action="History">返回歷史紀錄</a>
+        <button type="button"
+                class="btn btn-outline-danger"
+                data-bs-toggle="modal"
+                data-bs-target="#deleteDetailModal">
+            刪除此筆紀錄
+        </button>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] is string tempSuccess)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @tempSuccess
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        <strong>錯誤訊息：</strong>@Model.ErrorMessage
+    </div>
+}
+
+<section class="card shadow-sm mb-4">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h6 mb-0">研究執行進度</h2>
+            <span class="small text-muted">目前階段：<strong>@Model.CurrentStage.ToDisplayName()</strong>（@Model.ProgressPercentage%）</span>
+        </div>
+        <div class="progress" style="height: 12px;" role="progressbar"
+             aria-valuenow="@Model.ProgressPercentage" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" style="width: @Model.ProgressPercentage%"></div>
+        </div>
+    </div>
+</section>
+
+<section class="card shadow-sm mb-4">
+    <div class="card-body p-4">
+        <h2 class="h5 mb-3">研究報告</h2>
+        @if (string.IsNullOrWhiteSpace(Model.ReportMarkdown))
+        {
+            <div class="text-muted py-3">
+                目前尚未產生研究報告。Multi-Agent 自動研究、分析與繁體中文報告產生功能將於 Phase 3–6 完成後串接。
+            </div>
+        }
+        else
+        {
+            <pre class="bg-light p-3 rounded border mb-0" style="white-space: pre-wrap;">@Model.ReportMarkdown</pre>
+        }
+    </div>
+</section>
+
+<section class="card shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">資料來源引用（@Model.Sources.Count）</h2>
+        </div>
+
+        @if (Model.Sources.Count == 0)
+        {
+            <p class="text-muted mb-0">尚無蒐集到的資料來源。</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>來源類型</th>
+                            <th>標題與網址</th>
+                            <th>可信度</th>
+                            <th>抓取狀態</th>
+                            <th>發布日期</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var src in Model.Sources)
+                        {
+                            <tr class="@(src.IsDuplicate ? "table-secondary text-muted" : null)">
+                                <td class="small">@src.SourceType.ToDisplayName()</td>
+                                <td>
+                                    <a href="@src.Url" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
+                                        @src.Title
+                                    </a>
+                                    @if (src.IsDuplicate)
+                                    {
+                                        <span class="badge bg-secondary ms-1">重複</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(src.Summary))
+                                    {
+                                        <div class="small text-muted mt-1">@src.Summary</div>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @src.Credibility.ToBadgeClass()">
+                                        @src.Credibility.ToDisplayName()
+                                    </span>
+                                </td>
+                                <td class="small">@src.FetchStatus.ToDisplayName()</td>
+                                <td class="small text-muted">
+                                    @(src.PublishedAt.HasValue ? src.PublishedAt.Value.ToLocalTime().ToString("yyyy-MM-dd") : "-")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- 刪除確認 Modal -->
+<div class="modal fade" id="deleteDetailModal" tabindex="-1" aria-labelledby="deleteDetailModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteDetailModalLabel">確認刪除此筆研究紀錄</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">確定要刪除 <strong>#@Model.Id「@Model.Topic」</strong> 嗎？此操作無法復原。</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <form asp-controller="Research" asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                    <button type="submit" class="btn btn-danger">確認刪除</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

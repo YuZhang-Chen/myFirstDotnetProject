@@ -1,0 +1,200 @@
+@model myFirstDotnetProject.ViewModels.ResearchHistoryPageViewModel
+@using myFirstDotnetProject.Models.Enums
+@{
+    ViewData["Title"] = "歷史研究紀錄";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">歷史研究紀錄</h1>
+        <p class="text-muted mb-0">所有研究主題、執行進度與報告皆永久保存於本地 PostgreSQL 資料庫。</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" asp-controller="Home" asp-action="Index">開始新研究</a>
+        @if (Model.Sessions.Count > 0)
+        {
+            <button type="button"
+                    class="btn btn-outline-danger"
+                    data-bs-toggle="modal"
+                    data-bs-target="#clearAllModal">
+                全部清除
+            </button>
+        }
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+@if (TempData["ErrorMessage"] is string tempError)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @tempError
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+    </div>
+}
+
+@if (TempData["SuccessMessage"] is string tempSuccess)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @tempSuccess
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+    </div>
+}
+
+@if (Model.Sessions.Count == 0)
+{
+    <div class="card shadow-sm">
+        <div class="card-body text-center py-5">
+            <h2 class="h5 text-muted mb-2">目前尚無歷史研究紀錄</h2>
+            <p class="text-muted mb-3">回到首頁輸入任何 SAP 相關主題即可建立研究紀錄。</p>
+            <a class="btn btn-primary" asp-controller="Home" asp-action="Index">前往首頁建立研究</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 72px;">編號</th>
+                        <th>研究主題</th>
+                        <th style="width: 110px;">狀態</th>
+                        <th style="width: 150px;">目前階段</th>
+                        <th style="width: 150px;">進度</th>
+                        <th style="width: 165px;">建立時間</th>
+                        <th class="text-end" style="width: 150px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Sessions)
+                    {
+                        <tr>
+                            <td class="text-muted">#@item.Id</td>
+                            <td>
+                                <a class="fw-semibold text-decoration-none"
+                                   asp-controller="Research"
+                                   asp-action="Detail"
+                                   asp-route-id="@item.Id">
+                                    @item.Topic
+                                </a>
+                                <div class="small text-muted">
+                                    來源數：@item.SourceCount
+                                    @if (item.HasReport)
+                                    {
+                                        <span class="ms-2 text-success">已產出報告</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge @item.Status.ToBadgeClass()">
+                                    @item.Status.ToDisplayName()
+                                </span>
+                            </td>
+                            <td class="small">@item.CurrentStage.ToDisplayName()</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="progress flex-grow-1" style="height: 8px;" role="progressbar"
+                                         aria-valuenow="@item.ProgressPercentage" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar" style="width: @item.ProgressPercentage%"></div>
+                                    </div>
+                                    <span class="small text-muted">@item.ProgressPercentage%</span>
+                                </div>
+                            </td>
+                            <td class="small text-muted">@item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary"
+                                   asp-controller="Research"
+                                   asp-action="Detail"
+                                   asp-route-id="@item.Id">
+                                    檢視
+                                </a>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger ms-1"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#deleteSingleModal"
+                                        data-session-id="@item.Id"
+                                        data-session-topic="@item.Topic">
+                                    刪除
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- 單筆刪除確認 Modal -->
+<div class="modal fade" id="deleteSingleModal" tabindex="-1" aria-labelledby="deleteSingleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="deleteSingleModalLabel">確認刪除研究紀錄</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">確定要刪除研究紀錄 <strong id="deleteSingleTopicText"></strong> 嗎？此操作將一併移除相關資料來源且無法復原。</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <form id="deleteSingleForm" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger">確認刪除</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 全部清除確認 Modal -->
+<div class="modal fade" id="clearAllModal" tabindex="-1" aria-labelledby="clearAllModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="clearAllModalLabel">確認清除全部歷史紀錄</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-0">確定要清除全部 <strong>@Model.Sessions.Count</strong> 筆歷史研究紀錄嗎？此操作無法復原。</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <form asp-controller="Research" asp-action="ClearAll" method="post">
+                    <button type="submit" class="btn btn-danger">確認全部清除</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const deleteModal = document.getElementById('deleteSingleModal');
+            if (!deleteModal) return;
+
+            deleteModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                if (!button) return;
+
+                const sessionId = button.getAttribute('data-session-id');
+                const sessionTopic = button.getAttribute('data-session-topic');
+                const form = document.getElementById('deleteSingleForm');
+                const topicText = document.getElementById('deleteSingleTopicText');
+
+                if (form && sessionId) {
+                    form.action = '/Research/Delete/' + encodeURIComponent(sessionId);
+                }
+                if (topicText) {
+                    topicText.textContent = '#' + sessionId + '「' + (sessionTopic || '') + '」';
+                }
+            });
+        })();
+    </script>
+}
