@@ -2,13 +2,14 @@
 @using myFirstDotnetProject.Models.Enums
 @{
     ViewData["Title"] = $"研究詳情 #{Model.Id}";
+    var isInProgress = Model.Status is ResearchStatus.Pending or ResearchStatus.Running;
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
     <div>
         <div class="d-flex align-items-center gap-2 mb-1">
             <span class="text-muted">#@Model.Id</span>
-            <span class="badge @Model.Status.ToBadgeClass()">@Model.Status.ToDisplayName()</span>
+            <span id="statusBadge" class="badge @Model.Status.ToBadgeClass()">@Model.Status.ToDisplayName()</span>
         </div>
         <h1 class="h3 fw-bold mb-1">@Model.Topic</h1>
         <div class="small text-muted d-flex flex-wrap gap-3">
@@ -49,12 +50,22 @@
     <div class="card-body p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <h2 class="h6 mb-0">研究執行進度</h2>
-            <span class="small text-muted">目前階段：<strong>@Model.CurrentStage.ToDisplayName()</strong>（@Model.ProgressPercentage%）</span>
+            <span class="small text-muted">
+                目前階段：<strong id="stageDisplay">@Model.CurrentStage.ToDisplayName()</strong>（<span id="progressPercent">@Model.ProgressPercentage</span>%）
+            </span>
         </div>
-        <div class="progress" style="height: 12px;" role="progressbar"
+        <div id="progressContainer" class="progress" style="height: 12px;" role="progressbar"
              aria-valuenow="@Model.ProgressPercentage" aria-valuemin="0" aria-valuemax="100">
-            <div class="progress-bar" style="width: @Model.ProgressPercentage%"></div>
+            <div id="progressBar"
+                 class="progress-bar @(isInProgress ? "progress-bar-striped progress-bar-animated" : null)"
+                 style="width: @Model.ProgressPercentage%"></div>
         </div>
+        @if (isInProgress)
+        {
+            <div id="pollingHint" class="small text-muted mt-2">
+                Multi-Agent 正在背景執行研究任務，頁面會自動更新進度並於完成後載入報告...
+            </div>
+        }
     </div>
 </section>
 
@@ -64,7 +75,18 @@
         @if (string.IsNullOrWhiteSpace(Model.ReportMarkdown))
         {
             <div class="text-muted py-3">
-                目前尚未產生研究報告。Multi-Agent 自動研究、分析與繁體中文報告產生功能將於 Phase 3–6 完成後串接。
+                @if (isInProgress)
+                {
+                    <span>研究報告產生中，請稍候...</span>
+                }
+                else if (Model.Status == ResearchStatus.Failed)
+                {
+                    <span>本次研究任務未能完成，系統未產生研究報告。</span>
+                }
+                else
+                {
+                    <span>目前尚未產生研究報告。</span>
+                }
             </div>
         }
         else
@@ -153,3 +175,57 @@
         </div>
     </div>
 </div>
+
+@if (isInProgress)
+{
+    @section Scripts {
+        <script>
+            (() => {
+                const statusUrl = '@Url.Action("Status", "Research", new { id = Model.Id })';
+                const statusBadge = document.getElementById('statusBadge');
+                const stageDisplay = document.getElementById('stageDisplay');
+                const progressPercent = document.getElementById('progressPercent');
+                const progressBar = document.getElementById('progressBar');
+                const progressContainer = document.getElementById('progressContainer');
+
+                async function pollStatus() {
+                    try {
+                        const response = await fetch(statusUrl, { cache: 'no-store' });
+                        if (!response.ok) {
+                            return;
+                        }
+
+                        const data = await response.json();
+                        if (statusBadge) {
+                            statusBadge.textContent = data.statusDisplay;
+                            statusBadge.className = `badge ${data.statusBadgeClass}`;
+                        }
+                        if (stageDisplay) {
+                            stageDisplay.textContent = data.stageDisplay;
+                        }
+                        if (progressPercent) {
+                            progressPercent.textContent = data.progressPercentage;
+                        }
+                        if (progressBar) {
+                            progressBar.style.width = `${data.progressPercentage}%`;
+                        }
+                        if (progressContainer) {
+                            progressContainer.setAttribute('aria-valuenow', data.progressPercentage);
+                        }
+
+                        if (data.isTerminal) {
+                            window.location.reload();
+                            return;
+                        }
+                    } catch (err) {
+                        console.warn('輪詢研究進度時發生暫時性錯誤：', err);
+                    }
+
+                    window.setTimeout(pollStatus, 2000);
+                }
+
+                window.setTimeout(pollStatus, 1500);
+            })();
+        </script>
+    }
+}

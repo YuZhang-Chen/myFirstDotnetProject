@@ -56,3 +56,18 @@ public class ResearchDetailViewModel
     public DateTimeOffset? CompletedAt { get; init; }
     public IReadOnlyList<ResearchSourceViewModel> Sources { get; init; } = [];
 }
+
+public class ResearchStatusViewModel
+{
+    public int Id { get; init; }
+    public string Status { get; init; } = string.Empty;
+    public string StatusDisplay { get; init; } = string.Empty;
+    public string StatusBadgeClass { get; init; } = string.Empty;
+    public string CurrentStage { get; init; } = string.Empty;
+    public string StageDisplay { get; init; } = string.Empty;
+    public int ProgressPercentage { get; init; }
+    public int SourceCount { get; init; }
+    public bool HasReport { get; init; }
+    public string? ErrorMessage { get; init; }
+    public bool IsTerminal { get; init; }
+}

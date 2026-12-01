@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Phase 3 - 串接 LLM API，建立 Agent 架構
+- 於 `docker-compose.yml` 新增 `pgadmin`（`dpage/pgadmin4`）Web 資料庫管理介面與持久化 Volume，並更新 `.env.example` 與 `README.md`
+- 安裝 `Microsoft.Extensions.AI`、`Microsoft.Extensions.AI.OpenAI`（v11.0.1）、`Azure.AI.OpenAI`（v2.1.0）、`Google.GenAI`（v2.2.0）與 `DotNetEnv`，新增 `Options/LlmOptions.cs` 支援 Azure OpenAI、Google AI Studio 原生 Gemini（含 Function Calling）、vLLM、OpenAI 與 OpenRouter 切換
+- 建立 `ILlmClientService` / `LlmClientService`、`LlmUnavailableException` 與 `LlmConfigurationHealthCheck`，提供統一文字與 JSON 呼叫、暫時性錯誤指數退避重試與未設定金鑰防護
+- 建立 Agent 資料契約（`AgentContracts`）與三種 Agent 介面及實作（`ResearchAgent`、`AnalysisAgent`、`ReportAgent`）
+- 建立 `ResearchOrchestrator`、`ResearchTaskQueue`（Channel）與 `ResearchWorkerService`（BackgroundService），實作 5 階段背景研究流程與即時進度寫回 PostgreSQL
+- 整合 `ResearchController` 背景啟動與 `/Research/Status/{id}` 進度輪詢 API，更新首頁 LLM 狀態顯示與詳情頁即時進度條
+- 新增 `LlmClientServiceTests`、`ResearchOrchestratorTests`、`ResearchTaskQueueTests` 與 `LlmProviderIntegrationTests`，通過 20 項離線單元測試與 3 項真實 LLM（Azure OpenAI / Gemini / vLLM）整合測試
+
 ### Phase 2 - 建立資料庫及歷史研究紀錄功能
 - 建立符合 1NF–3NF 之精簡 2 表領域模型（`ResearchSession`、`ResearchSource`）與相關列舉（`ResearchEnums`）
 - 更新 `Data/AppDbContext.cs` 並建立本地 `dotnet-ef` 工具清單與 `InitialCreate` EF Core Migration，套用至 PostgreSQL

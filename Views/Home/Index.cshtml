@@ -7,7 +7,7 @@
 <div class="row justify-content-center">
     <div class="col-12 col-lg-9">
         <section class="text-center py-4">
-            <span class="badge bg-primary-subtle text-primary mb-2">Phase 2 歷史紀錄已啟用</span>
+            <span class="badge bg-primary-subtle text-primary mb-2">Phase 3 Multi-Agent 架構已啟用</span>
             <h1 class="display-5 fw-bold mb-3">SAP Intelligence Hub</h1>
             <p class="lead text-muted mb-4">
                 AI 驅動的 SAP 技術研究整合平台，透過 Multi-Agent 協作自動蒐集、分析並產出可追溯來源的繁體中文研究報告。
@@ -50,7 +50,7 @@
                         </button>
                     </div>
                     <div class="form-text mt-2">
-                        Phase 2 送出主題後將立即寫入 PostgreSQL 並建立研究紀錄（狀態：等待中）；AI Multi-Agent 自動研究流程將於 Phase 3 起陸續串接。
+                        送出主題後將立即啟動背景 Multi-Agent 研究流程（分析主題 → 蒐集資料 → 分析整理 → 產生報告），並可在詳情頁即時檢視進度。
                     </div>
                 </form>
             </div>
@@ -104,17 +104,31 @@
             <div class="card-body p-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <h2 class="h6 mb-0">系統環境狀態</h2>
-                    @if (Model.IsDatabaseConnected)
-                    {
-                        <span class="badge bg-success">PostgreSQL 已連線</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-danger">PostgreSQL 未連線</span>
-                    }
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (Model.IsDatabaseConnected)
+                        {
+                            <span class="badge bg-success">PostgreSQL 已連線</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">PostgreSQL 未連線</span>
+                        }
+
+                        @if (Model.IsLlmConfigured)
+                        {
+                            <span class="badge bg-success">LLM API 已設定</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">LLM API 尚未設定</span>
+                        }
+                    </div>
                 </div>
-                <p class="mb-3 @(Model.IsDatabaseConnected ? "text-success" : "text-danger")">
+                <p class="mb-2 @(Model.IsDatabaseConnected ? "text-success" : "text-danger")">
                     @Model.DatabaseStatusMessage
+                </p>
+                <p class="mb-3 small @(Model.IsLlmConfigured ? "text-success" : "text-warning-emphasis")">
+                    @Model.LlmStatusMessage
                 </p>
                 <a class="btn btn-outline-secondary btn-sm" href="/health" target="_blank" rel="noopener noreferrer">
                     檢視 /health JSON 狀態

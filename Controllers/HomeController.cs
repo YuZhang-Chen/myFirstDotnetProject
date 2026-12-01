@@ -11,15 +11,18 @@ public class HomeController : Controller
 {
     private readonly AppDbContext _dbContext;
     private readonly IResearchHistoryService _historyService;
+    private readonly ILlmClientService _llmClientService;
     private readonly ILogger<HomeController> _logger;
 
     public HomeController(
         AppDbContext dbContext,
         IResearchHistoryService historyService,
+        ILlmClientService llmClientService,
         ILogger<HomeController> logger)
     {
         _dbContext = dbContext;
         _historyService = historyService;
+        _llmClientService = llmClientService;
         _logger = logger;
     }
 
@@ -48,10 +51,16 @@ public class HomeController : Controller
             statusMessage = "資料庫連線失敗，請確認 Docker PostgreSQL 服務與連線設定。";
         }
 
+        var llmStatusMessage = _llmClientService.IsConfigured
+            ? $"LLM API 已設定（{_llmClientService.ProviderName} / {_llmClientService.ModelName}）"
+            : $"尚未設定 LLM API Key（目前 Provider：{_llmClientService.ProviderName}、Model：{_llmClientService.ModelName}），請透過 dotnet user-secrets 或環境變數設定 Llm:ApiKey。";
+
         var viewModel = new HomeIndexViewModel
         {
             IsDatabaseConnected = isConnected,
             DatabaseStatusMessage = statusMessage,
+            IsLlmConfigured = _llmClientService.IsConfigured,
+            LlmStatusMessage = llmStatusMessage,
             RecentSessions = recentSessions
         };
 

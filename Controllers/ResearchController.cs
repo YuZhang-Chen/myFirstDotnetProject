@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using myFirstDotnetProject.Models.Enums;
+using myFirstDotnetProject.Orchestrator.Interfaces;
 using myFirstDotnetProject.Services.Interfaces;
 using myFirstDotnetProject.ViewModels;
 
@@ -7,13 +9,16 @@ namespace myFirstDotnetProject.Controllers;
 public class ResearchController : Controller
 {
     private readonly IResearchHistoryService _historyService;
+    private readonly IResearchTaskQueue _taskQueue;
     private readonly ILogger<ResearchController> _logger;
 
     public ResearchController(
         IResearchHistoryService historyService,
+        IResearchTaskQueue taskQueue,
         ILogger<ResearchController> logger)
     {
         _historyService = historyService;
+        _taskQueue = taskQueue;
         _logger = logger;
     }
 
@@ -60,6 +65,43 @@ public class ResearchController : Controller
         }
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Status(int id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var detail = await _historyService.GetSessionDetailAsync(id, cancellationToken);
+            if (detail is null)
+            {
+                return NotFound(new { message = $"找不到編號 #{id} 的研究紀錄。" });
+            }
+
+            var isTerminal = detail.Status is ResearchStatus.Completed
+                or ResearchStatus.PartiallyCompleted
+                or ResearchStatus.Failed;
+
+            return Json(new ResearchStatusViewModel
+            {
+                Id = detail.Id,
+                Status = detail.Status.ToString(),
+                StatusDisplay = detail.Status.ToDisplayName(),
+                StatusBadgeClass = detail.Status.ToBadgeClass(),
+                CurrentStage = detail.CurrentStage.ToString(),
+                StageDisplay = detail.CurrentStage.ToDisplayName(),
+                ProgressPercentage = detail.ProgressPercentage,
+                SourceCount = detail.Sources.Count,
+                HasReport = !string.IsNullOrWhiteSpace(detail.ReportMarkdown),
+                ErrorMessage = detail.ErrorMessage,
+                IsTerminal = isTerminal
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "查詢研究紀錄 #{SessionId} 進度狀態失敗。", id);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "查詢研究進度時發生錯誤。" });
+        }
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CreateResearchInputModel input, CancellationToken cancellationToken)
@@ -78,12 +120,14 @@ public class ResearchController : Controller
         try
         {
             var session = await _historyService.CreateSessionAsync(input.Topic, cancellationToken);
-            TempData["SuccessMessage"] = $"已建立研究紀錄 #{session.Id}（目前狀態：等待中，Multi-Agent 執行將於 Phase 3 接上）。";
+            await _taskQueue.EnqueueAsync(session.Id, cancellationToken);
+
+            TempData["SuccessMessage"] = $"已建立並啟動研究任務 #{session.Id}，Multi-Agent 正在背景執行中。";
             return RedirectToAction(nameof(Detail), new { id = session.Id });
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "建立研究紀錄時發生資料庫錯誤。主題：{Topic}", input.Topic);
+            _logger.LogError(ex, "建立或啟動研究紀錄時發生錯誤。主題：{Topic}", input.Topic);
             TempData["ErrorMessage"] = "建立研究紀錄失敗（資料庫連線異常），紀錄尚未保存，請確認 PostgreSQL 服務後再試。";
             return RedirectToAction("Index", "Home");
         }

@@ -1,9 +1,19 @@
 using System.Text.Json;
+using DotNetEnv;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using myFirstDotnetProject.Agents;
+using myFirstDotnetProject.Agents.Interfaces;
 using myFirstDotnetProject.Data;
+using myFirstDotnetProject.Options;
+using myFirstDotnetProject.Orchestrator;
+using myFirstDotnetProject.Orchestrator.Interfaces;
 using myFirstDotnetProject.Services;
+using myFirstDotnetProject.Services.HealthChecks;
 using myFirstDotnetProject.Services.Interfaces;
+
+// 若專案目錄存在 .env 檔案，啟動時自動載入為環境變數（已由 .gitignore 忽略）
+Env.TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,10 +35,22 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     }
 });
 
+// LLM 與 Multi-Agent 設定與服務註冊
+builder.Services.Configure<LlmOptions>(builder.Configuration.GetSection(LlmOptions.SectionName));
+builder.Services.AddSingleton<ILlmClientService, LlmClientService>();
+
 builder.Services.AddScoped<IResearchHistoryService, ResearchHistoryService>();
+builder.Services.AddScoped<IResearchAgent, ResearchAgent>();
+builder.Services.AddScoped<IAnalysisAgent, AnalysisAgent>();
+builder.Services.AddScoped<IReportAgent, ReportAgent>();
+builder.Services.AddScoped<IResearchOrchestrator, ResearchOrchestrator>();
+
+builder.Services.AddSingleton<IResearchTaskQueue, ResearchTaskQueue>();
+builder.Services.AddHostedService<ResearchWorkerService>();
 
 builder.Services.AddHealthChecks()
-    .AddDbContextCheck<AppDbContext>("postgresql");
+    .AddDbContextCheck<AppDbContext>("postgresql")
+    .AddCheck<LlmConfigurationHealthCheck>("llm");
 
 var app = builder.Build();
 
