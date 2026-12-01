@@ -17,3 +17,11 @@ TestResults/
 
 ## Docs
 *.docx
+
+## Environment variables
+.env
+.env.local
+
+## Local AI agent guide
+AGENT.md
+

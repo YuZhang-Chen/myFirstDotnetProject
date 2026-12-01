@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: sap-intelligence-hub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sap_intelligence_hub}
+      POSTGRES_USER: ${POSTGRES_USER:-sap_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sap_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sap_admin} -d ${POSTGRES_DB:-sap_intelligence_hub}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
