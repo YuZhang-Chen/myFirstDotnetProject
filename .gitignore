@@ -13,3 +13,7 @@ artifacts/
 
 ## Test output
 TestResults/
+
+
+## Docs
+*.docx
