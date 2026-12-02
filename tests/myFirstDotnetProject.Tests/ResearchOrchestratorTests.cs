@@ -107,6 +107,89 @@ public class ResearchOrchestratorTests
         Assert.Equal("尚未設定 LLM API Key", updated.ErrorMessage);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_WhenNoSourcesFound_ShouldMarkFailedWithoutFabricatedReport()
+    {
+        await using var context = CreateInMemoryContext();
+        var session = new ResearchSession { Topic = "SAP 不存在冷門模組 XYZ999" };
+        context.ResearchSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var orchestrator = new ResearchOrchestrator(
+            context,
+            new StubLlmClientService(),
+            new EmptyResearchAgent(["SAP Help Portal 查無結果", "Stack Overflow 無符合資料"]),
+            new StubAnalysisAgent(),
+            new StubReportAgent(),
+            NullLogger<ResearchOrchestrator>.Instance);
+
+        await orchestrator.ExecuteAsync(session.Id);
+
+        var updated = await context.ResearchSessions
+            .Include(s => s.Sources)
+            .FirstAsync(s => s.Id == session.Id);
+
+        Assert.Equal(ResearchStatus.Failed, updated.Status);
+        Assert.Null(updated.ReportMarkdown);
+        Assert.Empty(updated.Sources);
+        Assert.NotNull(updated.CompletedAt);
+        Assert.Contains("找不到足夠的 SAP 相關資料", updated.ErrorMessage);
+        Assert.Contains("SAP Help Portal 查無結果", updated.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenCancelled_ShouldMarkFailedWithInterruptedMessage()
+    {
+        await using var context = CreateInMemoryContext();
+        var session = new ResearchSession { Topic = "SAP S/4HANA 中斷測試" };
+        context.ResearchSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        using var cts = new CancellationTokenSource();
+        var orchestrator = new ResearchOrchestrator(
+            context,
+            new StubLlmClientService(),
+            new CancellingResearchAgent(cts),
+            new StubAnalysisAgent(),
+            new StubReportAgent(),
+            NullLogger<ResearchOrchestrator>.Instance);
+
+        await orchestrator.ExecuteAsync(session.Id, cts.Token);
+
+        var updated = await context.ResearchSessions.FirstAsync(s => s.Id == session.Id);
+
+        Assert.Equal(ResearchStatus.Failed, updated.Status);
+        Assert.Null(updated.ReportMarkdown);
+        Assert.NotNull(updated.CompletedAt);
+        Assert.Contains("研究任務已中斷", updated.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUnexpectedExceptionOccurs_ShouldMarkFailedGracefully()
+    {
+        await using var context = CreateInMemoryContext();
+        var session = new ResearchSession { Topic = "SAP BTP 未預期錯誤測試" };
+        context.ResearchSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var orchestrator = new ResearchOrchestrator(
+            context,
+            new StubLlmClientService(),
+            new StubResearchAgent(hasPartialFailures: false),
+            new ThrowingAnalysisAgent(),
+            new StubReportAgent(),
+            NullLogger<ResearchOrchestrator>.Instance);
+
+        await orchestrator.ExecuteAsync(session.Id);
+
+        var updated = await context.ResearchSessions.FirstAsync(s => s.Id == session.Id);
+
+        Assert.Equal(ResearchStatus.Failed, updated.Status);
+        Assert.Null(updated.ReportMarkdown);
+        Assert.NotNull(updated.CompletedAt);
+        Assert.Contains("分析階段發生未預期錯誤", updated.ErrorMessage);
+    }
+
     private sealed class StubLlmClientService : ILlmClientService
     {
         public bool IsConfigured => true;
@@ -227,5 +310,37 @@ public class ResearchOrchestratorTests
             var markdown = $"# {plan.NormalizedTopic} 研究報告\n\n## 執行摘要\n{analysis.ExecutiveSummary}";
             return Task.FromResult(new ReportResult(markdown, ["執行摘要"]));
         }
+    }
+
+    private sealed class EmptyResearchAgent : IResearchAgent
+    {
+        private readonly IReadOnlyList<string> _failedNotes;
+
+        public EmptyResearchAgent(IReadOnlyList<string> failedNotes) => _failedNotes = failedNotes;
+
+        public Task<ResearchCollectionResult> CollectAsync(ResearchPlan plan, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ResearchCollectionResult([], _failedNotes, _failedNotes.Count > 0));
+    }
+
+    private sealed class CancellingResearchAgent : IResearchAgent
+    {
+        private readonly CancellationTokenSource _cts;
+
+        public CancellingResearchAgent(CancellationTokenSource cts) => _cts = cts;
+
+        public Task<ResearchCollectionResult> CollectAsync(ResearchPlan plan, CancellationToken cancellationToken = default)
+        {
+            _cts.Cancel();
+            throw new OperationCanceledException(_cts.Token);
+        }
+    }
+
+    private sealed class ThrowingAnalysisAgent : IAnalysisAgent
+    {
+        public Task<AnalysisResult> AnalyzeAsync(
+            ResearchPlan plan,
+            ResearchCollectionResult collection,
+            CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("分析階段發生未預期錯誤");
     }
 }

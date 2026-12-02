@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Phase 8 - 系統測試及驗收
+- 於 `Program.cs` 匯出 `public partial class Program;` 並於測試專案安裝 `Microsoft.AspNetCore.Mvc.Testing`（`10.0.0`），建立完整 ASP.NET Core MVC 測試伺服器基礎設施
+- 補齊 SRS 第 9 節例外處理與可靠性自動化測試：擴充 `ResearchOrchestratorTests`（0 筆來源資料不足不產出不實報告、任務中斷取消、未預期例外），並新增 `ResearchWorkerServiceTests`（啟動中斷任務復原與佇列異常隔離）與 `DatabaseFailureHandlingTests`（資料庫連線失敗友善降級且不宣稱保存成功）
+- 新增 `MultiAgentPipelineIntegrationTests`，串接真實 `ResearchAgent`、`AnalysisAgent`（去重與高/中/低可信度評分）、`ReportAgent`、`MarkdownReportRenderer` 與 `QuestPdfReportExporter`，驗證完整成功與部分來源失敗（`PartiallyCompleted`）雙管線流程
+- 新增 `WebApplicationEndToEndTests`（基於 `WebApplicationFactory<Program>`），自動化驗收 SRS AC01–AC12（無登入操作、CSRF 表單送出、背景任務執行、進度階段與百分比輪詢、報告與引用檢視、PDF 匯出、歷史查詢與刪除、匿名識別碼持久性與跨瀏覽器隔離、`/health` 檢查）
+- 完成 106 項離線自動化測試全數通過、Docker PostgreSQL 健康檢查與免金鑰公開資料來源整合測試通過，並更新 `README.md` 測試與設定文件
+
 ### Phase 7 - 整合研究進度顯示及歷史紀錄
 - 更新 `ResearchSession` 與 `AppDbContext` 新增必填匿名識別碼欄位 `client_id`（`varchar(128)`）及複合索引 `ix_research_sessions_client_id_created_at`，並建立 `AddClientIdToResearchSessions` EF Core Migration（同步清除 Phase 1–6 測試階段無主舊紀錄）
 - 新增 `Options/ClientIdentityOptions.cs`、`Services/Identity/IClientIdentityService` / `ClientIdentityService` 與 `wwwroot/js/client-identity.js`，以 256-bit 密碼學高熵亂數實作 Browser `localStorage` + 同源 Cookie 雙軌同步與 `X-Client-Id` Header 支援，符合 FR26、NFR07 與 AC12
