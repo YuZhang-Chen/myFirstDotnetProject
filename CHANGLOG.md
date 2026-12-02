@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### UI - 系統健康狀態改為 Dialog 彈窗呈現
+- 更新 `Views/Shared/_Layout.cshtml` 與 `Views/Home/Index.cshtml`，將導覽列（桌面／手機版）及首頁狀態卡片之「系統健康狀態」按鈕改為開啟原生 `<dialog>` 彈窗，不再另開新分頁
+- 於 `wwwroot/js/site.js` 新增 `/health` 即時載入邏輯，顯示整體健康狀態、各項檢查項目（PostgreSQL 資料庫、LLM 服務設定、回應時間與說明）、可摺疊原始 JSON 回應，並支援「重新檢查」與點擊背景遮罩關閉
+
 ### Phase 8 - 系統測試及驗收
 - 於 `Program.cs` 匯出 `public partial class Program;` 並於測試專案安裝 `Microsoft.AspNetCore.Mvc.Testing`（`10.0.0`），建立完整 ASP.NET Core MVC 測試伺服器基礎設施
 - 補齊 SRS 第 9 節例外處理與可靠性自動化測試：擴充 `ResearchOrchestratorTests`（0 筆來源資料不足不產出不實報告、任務中斷取消、未預期例外），並新增 `ResearchWorkerServiceTests`（啟動中斷任務復原與佇列異常隔離）與 `DatabaseFailureHandlingTests`（資料庫連線失敗友善降級且不宣稱保存成功）

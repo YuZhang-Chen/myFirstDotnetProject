@@ -23,8 +23,11 @@
                            asp-area="" asp-controller="Home" asp-action="Index">首頁</a>
                         <a class="px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600/80 hover:text-white transition"
                            asp-area="" asp-controller="Research" asp-action="History">歷史紀錄</a>
-                        <a class="px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600/80 hover:text-white transition"
-                           href="/health" target="_blank" rel="noopener noreferrer">系統健康狀態</a>
+                        <button type="button"
+                                data-open-health-dialog
+                                class="px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600/80 hover:text-white transition cursor-pointer">
+                            系統健康狀態
+                        </button>
                     </div>
                 </div>
                 <button id="mobileMenuBtn"
@@ -43,8 +46,11 @@
                    asp-area="" asp-controller="Home" asp-action="Index">首頁</a>
                 <a class="block px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600 hover:text-white"
                    asp-area="" asp-controller="Research" asp-action="History">歷史紀錄</a>
-                <a class="block px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600 hover:text-white"
-                   href="/health" target="_blank" rel="noopener noreferrer">系統健康狀態</a>
+                <button type="button"
+                        data-open-health-dialog
+                        class="w-full text-left block px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600 hover:text-white cursor-pointer">
+                    系統健康狀態
+                </button>
             </div>
         </nav>
     </header>
@@ -59,6 +65,75 @@
             <span class="text-xs text-slate-400">AI-Powered SAP Research &amp; Intelligence Platform</span>
         </div>
     </footer>
+
+    <!-- 系統健康狀態 Dialog -->
+    <dialog id="healthCheckDialog" class="m-auto w-full max-w-lg rounded-2xl border border-slate-200 p-0 shadow-xl">
+        <div class="p-6">
+            <div class="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">系統健康狀態</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">即時檢視資料庫與 LLM 服務連線狀態（<code class="font-mono text-slate-600">/health</code>）</p>
+                </div>
+                <button type="button"
+                        data-close-dialog
+                        aria-label="關閉"
+                        class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer">&times;</button>
+            </div>
+
+            <div class="py-4">
+                <!-- 載入中 -->
+                <div id="healthLoadingState" class="flex items-center justify-center gap-3 py-8 text-sm text-slate-500">
+                    <svg class="animate-spin h-5 w-5 text-blue-600" viewBox="0 0 24 24" fill="none">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                    <span>正在檢查系統健康狀態...</span>
+                </div>
+
+                <!-- 錯誤訊息 -->
+                <div id="healthErrorState" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+                    <p class="font-semibold mb-1">無法取得系統健康狀態</p>
+                    <p id="healthErrorMessage" class="text-xs text-rose-600"></p>
+                </div>
+
+                <!-- 檢查結果 -->
+                <div id="healthContentState" class="hidden space-y-4">
+                    <div id="healthOverallCard" class="flex items-center justify-between rounded-xl border px-4 py-3">
+                        <div class="flex items-center gap-2.5">
+                            <span id="healthOverallDot" class="inline-block w-2.5 h-2.5 rounded-full"></span>
+                            <span class="text-sm font-semibold text-slate-800">整體狀態</span>
+                        </div>
+                        <div class="text-right">
+                            <span id="healthOverallBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+                            <p id="healthTimestamp" class="text-[11px] text-slate-500 mt-1"></p>
+                        </div>
+                    </div>
+
+                    <div id="healthChecksList" class="space-y-2.5"></div>
+
+                    <details class="rounded-lg border border-slate-200 bg-slate-50 text-xs">
+                        <summary class="cursor-pointer select-none px-3 py-2 font-medium text-slate-600 hover:text-slate-800">
+                            檢視原始 JSON 回應
+                        </summary>
+                        <pre id="healthRawJson" class="border-t border-slate-200 p-3 overflow-x-auto text-[11px] text-slate-700 font-mono leading-relaxed"></pre>
+                    </details>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+                <button type="button"
+                        id="healthRefreshBtn"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition cursor-pointer">
+                    重新檢查
+                </button>
+                <button type="button"
+                        data-close-dialog
+                        class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition cursor-pointer">
+                    關閉
+                </button>
+            </div>
+        </div>
+    </dialog>
 
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/research-progress.js" asp-append-version="true"></script>

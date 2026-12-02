@@ -146,10 +146,11 @@
         <p class="text-xs mb-4 @(Model.IsLlmConfigured ? "text-emerald-700" : "text-amber-800")">
             @Model.LlmStatusMessage
         </p>
-        <a class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
-           href="/health" target="_blank" rel="noopener noreferrer">
-            檢視 /health JSON 狀態
-        </a>
+        <button type="button"
+                data-open-health-dialog
+                class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+            檢視 /health 狀態
+        </button>
     </section>
 </div>
 
