@@ -51,6 +51,7 @@ public class ResearchDetailViewModel
     public ResearchStage CurrentStage { get; init; }
     public int ProgressPercentage { get; init; }
     public string? ReportMarkdown { get; init; }
+    public string? ReportHtml { get; set; }
     public string? ErrorMessage { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? CompletedAt { get; init; }

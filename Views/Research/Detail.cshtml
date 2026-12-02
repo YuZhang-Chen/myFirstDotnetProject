@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = $"研究詳情 #{Model.Id}";
     var isInProgress = Model.Status is ResearchStatus.Pending or ResearchStatus.Running;
+    var hasReport = !string.IsNullOrWhiteSpace(Model.ReportMarkdown);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
@@ -20,7 +21,16 @@
             }
         </div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+        @if (hasReport)
+        {
+            <a class="btn btn-primary"
+               asp-controller="Research"
+               asp-action="ExportPdf"
+               asp-route-id="@Model.Id">
+                匯出 PDF 報告
+            </a>
+        }
         <a class="btn btn-outline-secondary" asp-controller="Research" asp-action="History">返回歷史紀錄</a>
         <button type="button"
                 class="btn btn-outline-danger"
@@ -30,6 +40,14 @@
         </button>
     </div>
 </div>
+
+@if (TempData["ErrorMessage"] is string tempError)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @tempError
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
+    </div>
+}
 
 @if (TempData["SuccessMessage"] is string tempSuccess)
 {
@@ -72,8 +90,29 @@
 
 <section class="card shadow-sm mb-4">
     <div class="card-body p-4">
-        <h2 class="h5 mb-3">研究報告</h2>
-        @if (string.IsNullOrWhiteSpace(Model.ReportMarkdown))
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0">研究報告</h2>
+            @if (hasReport)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-sm btn-outline-secondary"
+                            type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#rawMarkdownCollapse"
+                            aria-expanded="false"
+                            aria-controls="rawMarkdownCollapse">
+                        檢視原始 Markdown
+                    </button>
+                    <a class="btn btn-sm btn-primary"
+                       asp-controller="Research"
+                       asp-action="ExportPdf"
+                       asp-route-id="@Model.Id">
+                        匯出 PDF
+                    </a>
+                </div>
+            }
+        </div>
+        @if (!hasReport)
         {
             <div class="text-muted py-3">
                 @if (isInProgress)
@@ -92,7 +131,16 @@
         }
         else
         {
-            <pre class="bg-light p-3 rounded border mb-0" style="white-space: pre-wrap;">@Model.ReportMarkdown</pre>
+            <article class="report-markdown">
+                @Html.Raw(Model.ReportHtml)
+            </article>
+
+            <div class="collapse mt-4" id="rawMarkdownCollapse">
+                <div class="border-top pt-3">
+                    <div class="small text-muted mb-2">原始 Markdown 內容</div>
+                    <pre class="bg-light p-3 rounded border mb-0" style="white-space: pre-wrap;">@Model.ReportMarkdown</pre>
+                </div>
+            </div>
         }
     </div>
 </section>

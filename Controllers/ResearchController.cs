@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using myFirstDotnetProject.Models.Enums;
 using myFirstDotnetProject.Orchestrator.Interfaces;
 using myFirstDotnetProject.Services.Interfaces;
+using myFirstDotnetProject.Services.Reporting.Interfaces;
 using myFirstDotnetProject.ViewModels;
 
 namespace myFirstDotnetProject.Controllers;
@@ -10,15 +11,21 @@ public class ResearchController : Controller
 {
     private readonly IResearchHistoryService _historyService;
     private readonly IResearchTaskQueue _taskQueue;
+    private readonly IMarkdownReportRenderer _markdownRenderer;
+    private readonly IReportPdfExporter _pdfExporter;
     private readonly ILogger<ResearchController> _logger;
 
     public ResearchController(
         IResearchHistoryService historyService,
         IResearchTaskQueue taskQueue,
+        IMarkdownReportRenderer markdownRenderer,
+        IReportPdfExporter pdfExporter,
         ILogger<ResearchController> logger)
     {
         _historyService = historyService;
         _taskQueue = taskQueue;
+        _markdownRenderer = markdownRenderer;
+        _pdfExporter = pdfExporter;
         _logger = logger;
     }
 
@@ -55,6 +62,11 @@ public class ResearchController : Controller
                 return RedirectToAction(nameof(History));
             }
 
+            if (!string.IsNullOrWhiteSpace(detail.ReportMarkdown))
+            {
+                detail.ReportHtml = _markdownRenderer.RenderToHtml(detail.ReportMarkdown);
+            }
+
             return View(detail);
         }
         catch (Exception ex)
@@ -62,6 +74,46 @@ public class ResearchController : Controller
             _logger.LogError(ex, "讀取研究紀錄 #{SessionId} 詳情失敗。", id);
             TempData["ErrorMessage"] = "讀取研究詳情時發生資料庫連線錯誤，請稍後再試。";
             return RedirectToAction(nameof(History));
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportPdf(int id, CancellationToken cancellationToken)
+    {
+        ResearchDetailViewModel? detail;
+        try
+        {
+            detail = await _historyService.GetSessionDetailAsync(id, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "匯出 PDF 前讀取研究紀錄 #{SessionId} 失敗。", id);
+            TempData["ErrorMessage"] = "匯出 PDF 前讀取資料庫失敗，請稍後再試。";
+            return RedirectToAction(nameof(History));
+        }
+
+        if (detail is null)
+        {
+            TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，無法匯出 PDF。";
+            return RedirectToAction(nameof(History));
+        }
+
+        if (string.IsNullOrWhiteSpace(detail.ReportMarkdown))
+        {
+            TempData["ErrorMessage"] = $"研究紀錄 #{id} 尚未產生完整報告，無法匯出 PDF。";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+
+        try
+        {
+            var pdfResult = _pdfExporter.Export(detail);
+            return File(pdfResult.Content, pdfResult.ContentType, pdfResult.FileName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "匯出研究紀錄 #{SessionId} 的 PDF 報告時發生錯誤。", id);
+            TempData["ErrorMessage"] = "PDF 報告匯出失敗，原始研究報告已完整保留，請稍後再試。";
+            return RedirectToAction(nameof(Detail), new { id });
         }
     }
 

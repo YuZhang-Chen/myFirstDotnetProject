@@ -17,6 +17,8 @@ using myFirstDotnetProject.Services.DataSources.Interfaces;
 using myFirstDotnetProject.Services.DataSources.WebSearch;
 using myFirstDotnetProject.Services.HealthChecks;
 using myFirstDotnetProject.Services.Interfaces;
+using myFirstDotnetProject.Services.Reporting;
+using myFirstDotnetProject.Services.Reporting.Interfaces;
 
 // 若專案目錄存在 .env 檔案，啟動時自動載入為環境變數（已由 .gitignore 忽略）
 Env.TraversePath().Load();
@@ -97,6 +99,13 @@ builder.Services.Configure<AnalysisOptions>(
     builder.Configuration.GetSection(AnalysisOptions.SectionName));
 builder.Services.AddSingleton<ICredibilityEvaluator, CredibilityEvaluator>();
 builder.Services.AddSingleton<ISourceDeduplicator, SourceDeduplicator>();
+
+// Phase 6 Report Agent 強化、Markdown 安全渲染與 QuestPDF 匯出組態
+builder.Services.Configure<ReportOptions>(
+    builder.Configuration.GetSection(ReportOptions.SectionName));
+builder.Services.AddSingleton<IReportMarkdownPostProcessor, ReportMarkdownPostProcessor>();
+builder.Services.AddSingleton<IMarkdownReportRenderer, MarkdownReportRenderer>();
+builder.Services.AddSingleton<IReportPdfExporter, QuestPdfReportExporter>();
 
 builder.Services.AddScoped<IResearchHistoryService, ResearchHistoryService>();
 builder.Services.AddScoped<IResearchAgent, ResearchAgent>();

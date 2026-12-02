@@ -67,7 +67,7 @@ else
                         <th style="width: 150px;">目前階段</th>
                         <th style="width: 150px;">進度</th>
                         <th style="width: 165px;">建立時間</th>
-                        <th class="text-end" style="width: 150px;">操作</th>
+                        <th class="text-end" style="width: 210px;">操作</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -106,13 +106,22 @@ else
                                 </div>
                             </td>
                             <td class="small text-muted">@item.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
                                 <a class="btn btn-sm btn-outline-primary"
                                    asp-controller="Research"
                                    asp-action="Detail"
                                    asp-route-id="@item.Id">
                                     檢視
                                 </a>
+                                @if (item.HasReport)
+                                {
+                                    <a class="btn btn-sm btn-outline-success ms-1"
+                                       asp-controller="Research"
+                                       asp-action="ExportPdf"
+                                       asp-route-id="@item.Id">
+                                        PDF
+                                    </a>
+                                }
                                 <button type="button"
                                         class="btn btn-sm btn-outline-danger ms-1"
                                         data-bs-toggle="modal"

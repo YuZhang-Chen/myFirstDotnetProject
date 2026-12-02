@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Phase 6 - 實作 Report Agent 及 PDF 匯出
+- 安裝 `Markdig`（1.6.0）與 `QuestPDF`（2026.9.2），新增 `Options/ReportOptions.cs` 與 `appsettings.json` 之 `Report` 組態區段
+- 建立 `Services/Reporting/` 模組：實作 `IReportMarkdownPostProcessor` / `ReportMarkdownPostProcessor`（外層圍欄剝除、H1 補齊、確定性「資料來源引用」表格附加與空資料警語）並強化 `Agents/ReportAgent.cs`（FR15–FR19 動態章節與行內引用 Prompt、有效來源排序與上限控管）
+- 實作 `IMarkdownReportRenderer` / `MarkdownReportRenderer`（透過 `Markdig` 啟用 GFM 擴充與 `DisableHtml()` 防 XSS，自動增強 Bootstrap 表格樣式與外部連結 `target="_blank" rel="noopener noreferrer"`）
+- 實作 `IReportPdfExporter` / `QuestPdfReportExporter`（純 .NET A4 專業研究報告 PDF 匯出，支援繁體中文系統字體與自訂字體檔、首頁資訊卡、部分完成提醒、Markdown AST 表格／清單／引用／程式碼區塊／可點擊超連結與頁首頁尾頁碼）
+- 更新 `ResearchController`（`Detail` 注入安全 HTML 與新增 `ExportPdf` 端點，含匯出失敗保留原始報告之例外處理）、`ResearchDetailViewModel`、`Views/Research/Detail.cshtml`、`Views/Research/History.cshtml`、`wwwroot/css/site.css` 與 `Program.cs` DI 註冊
+- 新增 `ReportMarkdownPostProcessorTests`、`ReportAgentTests`、`MarkdownReportRendererTests`、`QuestPdfReportExporterTests` 與 `ResearchControllerExportPdfTests`，全專案 76 項離線單元測試全數通過
+
 ### Refactor - MVC 分層優化
 - 移除 `Controllers/HomeController.cs` 對 `AppDbContext` 的直接依賴，改由 `IResearchHistoryService` 檢查資料庫連線狀態，落實 Controller 不直接接觸資料庫的分層原則
 - 於 `IResearchHistoryService` / `ResearchHistoryService` 新增 `CanConnectAsync` 方法，並於 `ResearchHistoryServiceTests` 補齊對應單元測試
