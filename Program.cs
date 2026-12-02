@@ -10,6 +10,8 @@ using myFirstDotnetProject.Options;
 using myFirstDotnetProject.Orchestrator;
 using myFirstDotnetProject.Orchestrator.Interfaces;
 using myFirstDotnetProject.Services;
+using myFirstDotnetProject.Services.Analysis;
+using myFirstDotnetProject.Services.Analysis.Interfaces;
 using myFirstDotnetProject.Services.DataSources.Collectors;
 using myFirstDotnetProject.Services.DataSources.Interfaces;
 using myFirstDotnetProject.Services.DataSources.WebSearch;
@@ -89,6 +91,12 @@ builder.Services.AddScoped<ISourceCollector, StackOverflowSourceCollector>();
 builder.Services.AddScoped<ISourceCollector, GoogleNewsRssCollector>();
 builder.Services.AddScoped<ISourceCollector, YouTubeSourceCollector>();
 builder.Services.AddScoped<ISourceCollector, WebSearchSourceCollector>();
+
+// Phase 5 Analysis Agent 確定性規則評估與分析組態
+builder.Services.Configure<AnalysisOptions>(
+    builder.Configuration.GetSection(AnalysisOptions.SectionName));
+builder.Services.AddSingleton<ICredibilityEvaluator, CredibilityEvaluator>();
+builder.Services.AddSingleton<ISourceDeduplicator, SourceDeduplicator>();
 
 builder.Services.AddScoped<IResearchHistoryService, ResearchHistoryService>();
 builder.Services.AddScoped<IResearchAgent, ResearchAgent>();

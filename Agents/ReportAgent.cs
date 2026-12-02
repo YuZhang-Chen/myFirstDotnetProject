@@ -38,13 +38,24 @@ public class ReportAgent : IReportAgent
         ArgumentNullException.ThrowIfNull(analysis);
 
         var sourcesBlock = new StringBuilder();
-        var activeSources = analysis.AnalyzedSources.Where(s => !s.IsDuplicate).ToList();
+        var activeSources = analysis.AnalyzedSources
+            .Where(s => !s.IsDuplicate && s.Source.FetchStatus == SourceFetchStatus.Succeeded)
+            .OrderByDescending(s => (int)s.Credibility)
+            .ThenByDescending(s => s.Source.PublishedAt ?? DateTimeOffset.MinValue)
+            .ToList();
         for (var i = 0; i < activeSources.Count; i++)
         {
             var item = activeSources[i];
+            var published = item.Source.PublishedAt.HasValue
+                ? item.Source.PublishedAt.Value.ToString("yyyy-MM-dd")
+                : "未知日期";
             sourcesBlock.AppendLine(
-                $"- [{i + 1}] {item.Source.Title} | 類型：{item.Source.SourceType.ToDisplayName()} | 可信度：{item.Credibility.ToDisplayName()} | 網址：{item.Source.Url} | 摘要：{item.Summary}");
+                $"- [{i + 1}] {item.Source.Title} | 類型：{item.Source.SourceType.ToDisplayName()} | 可信度：{item.Credibility.ToDisplayName()} | 發布日期：{published} | 網址：{item.Source.Url} | 摘要：{item.Summary}");
         }
+
+        var recentDevelopmentsBlock = string.IsNullOrWhiteSpace(analysis.RecentDevelopments)
+            ? "（本次蒐集來源中無特定近期動態摘要，請依關鍵發現整合）"
+            : analysis.RecentDevelopments;
 
         var userPrompt = $"""
             研究主題：{plan.NormalizedTopic}
@@ -53,6 +64,9 @@ public class ReportAgent : IReportAgent
 
             【執行摘要】
             {analysis.ExecutiveSummary}
+
+            【最新消息整理】
+            {recentDevelopmentsBlock}
 
             【關鍵發現】
             {string.Join("\n", analysis.KeyFindings.Select(f => $"- {f}"))}

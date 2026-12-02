@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Phase 5 - 實作 Analysis Agent
+- 新增 `Options/AnalysisOptions.cs` 與 `appsettings.json` 之 `Analysis` 組態區段，並擴充 `AgentContracts.cs`（`AnalysisResult.RecentDevelopments` 與 `AnalyzedSourceItem` 可信度依據與重複對應索引）
+- 建立 `Services/Analysis/` 確定性前處理模組：實作 `ICredibilityEvaluator` / `CredibilityEvaluator`（網域權威、來源類型、時效性與完整度多維評分及 LLM 校準護欄）與 `ISourceDeduplicator` / `SourceDeduplicator`（URL 正規化、標題媒體後綴清理與中英文 2-gram/Token Jaccard 相似度三層去重）
+- 重構 `Agents/AnalysisAgent.cs` 為確定性前處理 + 兩階段 LLM 分析管線（Stage A 分批來源摘要、語意去重補充與可信度校準；Stage B 僅採非重複有效來源產出執行摘要、FR16 最新消息整理與 FR17–FR19 技術分析/比較/趨勢），並具備保底保留有效來源與空資料防護機制
+- 更新 `Agents/ReportAgent.cs` 串接 `RecentDevelopments` 與有效來源排序、`Program.cs` 註冊分析服務，以及 `Views/Research/Detail.cshtml` 顯示有效/重複與高/中/低可信度統計徽章
+- 新增 `CredibilityEvaluatorTests`、`SourceDeduplicatorTests` 與 `AnalysisAgentTests`，全專案 58 項離線單元測試全數通過
+
 ### Phase 4 - 實作 Research Agent 資料蒐集
 - 安裝 `System.ServiceModel.Syndication`、`HtmlAgilityPack` 與 `Microsoft.Extensions.Http.Resilience`，並新增 `Options/ResearchDataSourcesOptions.cs`、`appsettings.json` 與 `.env.example` 資料來源組態
 - 建立資料來源抽象介面（`ISourceCollector`、`IWebSearchClient`）與共用工具（`SourceUrlClassifier`、`HtmlSnippetCleaner`、`SourceQueryBuilder`）

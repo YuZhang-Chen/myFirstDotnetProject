@@ -28,7 +28,9 @@ public record AnalyzedSourceItem(
     CollectedSourceDraft Source,
     CredibilityLevel Credibility,
     bool IsDuplicate,
-    string Summary);
+    string Summary,
+    string? CredibilityReason = null,
+    int? DuplicateOfIndex = null);
 
 public record AnalysisResult(
     IReadOnlyList<AnalyzedSourceItem> AnalyzedSources,
@@ -36,7 +38,8 @@ public record AnalysisResult(
     IReadOnlyList<string> KeyFindings,
     string TechnicalAnalysis,
     string TechnicalComparison,
-    string TrendAnalysis);
+    string TrendAnalysis,
+    string RecentDevelopments = "");
 
 public record ReportResult(
     string ReportMarkdown,

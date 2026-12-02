@@ -99,8 +99,25 @@
 
 <section class="card shadow-sm">
     <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        @{
+            var activeSourceCount = Model.Sources.Count(s => !s.IsDuplicate);
+            var duplicateSourceCount = Model.Sources.Count(s => s.IsDuplicate);
+            var highCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.High);
+            var mediumCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.Medium);
+            var lowCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.Low);
+        }
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h5 mb-0">資料來源引用（@Model.Sources.Count）</h2>
+            @if (Model.Sources.Count > 0)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-1 small">
+                    <span class="badge bg-light text-dark border">有效 @activeSourceCount</span>
+                    <span class="badge bg-secondary">重複 @duplicateSourceCount</span>
+                    <span class="badge bg-success">高可信度 @highCredCount</span>
+                    <span class="badge bg-warning text-dark">中可信度 @mediumCredCount</span>
+                    <span class="badge bg-danger">低可信度 @lowCredCount</span>
+                </div>
+            }
         </div>
 
         @if (Model.Sources.Count == 0)
