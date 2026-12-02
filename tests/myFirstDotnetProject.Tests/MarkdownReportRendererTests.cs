@@ -26,8 +26,8 @@ public class MarkdownReportRendererTests
         var html = _renderer.RenderToHtml(markdown);
 
         Assert.Contains("<h1", html);
-        Assert.Contains("class=\"table-responsive my-3\"", html);
-        Assert.Contains("class=\"table table-bordered table-striped table-sm align-middle mb-0\"", html);
+        Assert.Contains("class=\"overflow-x-auto my-4 rounded-lg border border-slate-200\"", html);
+        Assert.Contains("class=\"report-table w-full border-collapse text-sm text-left\"", html);
         Assert.Contains("target=\"_blank\"", html);
         Assert.Contains("rel=\"noopener noreferrer\"", html);
         Assert.Contains("class=\"report-blockquote\"", html);

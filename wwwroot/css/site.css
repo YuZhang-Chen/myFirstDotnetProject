@@ -1,33 +1,149 @@
-html {
-  font-size: 14px;
-}
-
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
+/* 進度條動態條紋效果 */
+@keyframes progress-stripes {
+  from {
+    background-position: 1.5rem 0;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.progress-bar-animated {
+  background-image: linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.22) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.22) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 1.5rem 1.5rem;
+  animation: progress-stripes 1s linear infinite;
 }
 
-html {
+/* 5 階段研究進度步進器（RWD：手機直向、桌面橫向） */
+.research-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.research-stepper .step-item {
   position: relative;
-  min-height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
-body {
-  margin-bottom: 60px;
+.research-stepper .step-dot {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition: all 0.25s ease;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+.research-stepper .step-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.3;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+.research-stepper .step-pending .step-dot {
+  background-color: #f1f5f9;
+  color: #64748b;
+  border: 2px solid #cbd5e1;
+}
+
+.research-stepper .step-pending .step-label {
+  color: #64748b;
+}
+
+.research-stepper .step-active .step-dot {
+  background-color: #2563eb;
+  color: #ffffff;
+  border: 2px solid #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+}
+
+.research-stepper .step-active .step-label {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.research-stepper .step-completed .step-dot {
+  background-color: #10b981;
+  color: #ffffff;
+  border: 2px solid #10b981;
+}
+
+.research-stepper .step-completed .step-label {
+  color: #065f46;
+  font-weight: 600;
+}
+
+.research-stepper .step-failed .step-dot {
+  background-color: #e11d48;
+  color: #ffffff;
+  border: 2px solid #e11d48;
+  box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.18);
+}
+
+.research-stepper .step-failed .step-label {
+  color: #be123c;
+  font-weight: 700;
+}
+
+@media (min-width: 768px) {
+  .research-stepper {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .research-stepper .step-item {
+    flex: 1 1 0%;
+    flex-direction: column;
+    text-align: center;
+    gap: 0.5rem;
+  }
+
+  .research-stepper .step-item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 1rem;
+    left: calc(50% + 1.25rem);
+    right: calc(-50% + 1.25rem);
+    height: 2px;
+    background-color: #e2e8f0;
+    z-index: 0;
+  }
+
+  .research-stepper .step-item.step-completed:not(:last-child)::after {
+    background-color: #10b981;
+  }
+
+  .research-stepper .step-dot {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* 原生 dialog 遮罩樣式 */
+dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
 }
 
 /* 研究報告 Markdown 渲染排版樣式 */
@@ -40,7 +156,7 @@ body {
 .report-markdown h1 {
   font-size: 1.65rem;
   font-weight: 700;
-  color: #0d47a1;
+  color: #1e3a8a;
   margin-top: 0.25rem;
   margin-bottom: 1rem;
   padding-bottom: 0.5rem;
@@ -50,11 +166,11 @@ body {
 .report-markdown h2 {
   font-size: 1.3rem;
   font-weight: 700;
-  color: #0d47a1;
+  color: #1e40af;
   margin-top: 1.75rem;
   margin-bottom: 0.75rem;
   padding-bottom: 0.35rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .report-markdown h3 {
@@ -69,8 +185,14 @@ body {
   margin-bottom: 0.85rem;
 }
 
-.report-markdown ul,
+.report-markdown ul {
+  list-style-type: disc;
+  margin-bottom: 1rem;
+  padding-left: 1.5rem;
+}
+
 .report-markdown ol {
+  list-style-type: decimal;
   margin-bottom: 1rem;
   padding-left: 1.5rem;
 }
@@ -80,17 +202,17 @@ body {
 }
 
 .report-markdown code {
-  background-color: #f3f4f6;
+  background-color: #f1f5f9;
   color: #b91c1c;
   padding: 0.12rem 0.35rem;
   border-radius: 0.25rem;
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 
 .report-markdown pre {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 0.375rem;
+  border-radius: 0.5rem;
   padding: 0.9rem 1rem;
   overflow-x: auto;
   margin-bottom: 1rem;
@@ -98,7 +220,7 @@ body {
 
 .report-markdown pre code {
   background-color: transparent;
-  color: #111827;
+  color: #0f172a;
   padding: 0;
 }
 
@@ -108,7 +230,7 @@ body {
   padding: 0.75rem 1rem;
   margin: 1rem 0;
   color: #334155;
-  border-radius: 0 0.25rem 0.25rem 0;
+  border-radius: 0 0.375rem 0.375rem 0;
 }
 
 .report-markdown .report-blockquote > :last-child {
@@ -123,4 +245,24 @@ body {
 
 .report-markdown a:hover {
   color: #1e40af;
+}
+
+.report-markdown .report-table thead {
+  background-color: #f8fafc;
+}
+
+.report-markdown .report-table th,
+.report-markdown .report-table td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+.report-markdown .report-table th {
+  font-weight: 600;
+  color: #334155;
+}
+
+.report-markdown .report-table tbody tr:nth-child(even) {
+  background-color: #f8fafc;
 }

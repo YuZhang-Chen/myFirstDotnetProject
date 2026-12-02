@@ -6,6 +6,7 @@ using myFirstDotnetProject.Controllers;
 using myFirstDotnetProject.Models.Entities;
 using myFirstDotnetProject.Models.Enums;
 using myFirstDotnetProject.Orchestrator.Interfaces;
+using myFirstDotnetProject.Services.Identity.Interfaces;
 using myFirstDotnetProject.Services.Interfaces;
 using myFirstDotnetProject.Services.Reporting;
 using myFirstDotnetProject.Services.Reporting.Interfaces;
@@ -17,12 +18,16 @@ namespace myFirstDotnetProject.Tests;
 
 public class ResearchControllerExportPdfTests
 {
+    private const string TestClientId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
     private static ResearchController CreateController(
         ResearchDetailViewModel? detail,
-        IReportPdfExporter pdfExporter)
+        IReportPdfExporter pdfExporter,
+        string? clientId = TestClientId)
     {
         var controller = new ResearchController(
             new StubHistoryService(detail),
+            new StubClientIdentityService(clientId),
             new StubTaskQueue(),
             new MarkdownReportRenderer(),
             pdfExporter,
@@ -134,11 +139,21 @@ public class ResearchControllerExportPdfTests
     private sealed class StubHistoryService(ResearchDetailViewModel? detail) : IResearchHistoryService
     {
         public Task<bool> CanConnectAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
-        public Task<ResearchSession> CreateSessionAsync(string topic, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<ResearchHistoryItemViewModel>> GetHistoryAsync(int? take = null, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ResearchHistoryItemViewModel>>([]);
-        public Task<ResearchDetailViewModel?> GetSessionDetailAsync(int id, CancellationToken cancellationToken = default) => Task.FromResult(detail);
-        public Task<bool> DeleteSessionAsync(int id, CancellationToken cancellationToken = default) => Task.FromResult(false);
-        public Task<int> ClearAllHistoryAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<ResearchSession> CreateSessionAsync(string topic, string clientId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ResearchHistoryItemViewModel>> GetHistoryAsync(string clientId, int? take = null, string? searchKeyword = null, ResearchStatus? statusFilter = null, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ResearchHistoryItemViewModel>>([]);
+        public Task<int> GetHistoryCountAsync(string clientId, CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<ResearchDetailViewModel?> GetSessionDetailAsync(int id, string clientId, CancellationToken cancellationToken = default) => Task.FromResult(detail);
+        public Task<IReadOnlyList<ResearchStatusViewModel>> GetSessionStatusesAsync(IReadOnlyCollection<int> ids, string clientId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ResearchStatusViewModel>>([]);
+        public Task<bool> DeleteSessionAsync(int id, string clientId, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<int> ClearAllHistoryAsync(string clientId, CancellationToken cancellationToken = default) => Task.FromResult(0);
+        public Task<int> RecoverInterruptedSessionsAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+    }
+
+    private sealed class StubClientIdentityService(string? clientId) : IClientIdentityService
+    {
+        public string? GetCurrentClientId() => clientId;
+        public string GetOrCreateClientId() => clientId ?? TestClientId;
+        public bool IsValidClientId(string? value) => !string.IsNullOrWhiteSpace(value);
     }
 
     private sealed class StubTaskQueue : IResearchTaskQueue

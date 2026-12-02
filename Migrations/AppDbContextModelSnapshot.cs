@@ -31,6 +31,12 @@ namespace myFirstDotnetProject.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("client_id");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
@@ -77,6 +83,10 @@ namespace myFirstDotnetProject.Migrations
                     b.HasIndex("CreatedAt")
                         .IsDescending()
                         .HasDatabaseName("ix_research_sessions_created_at");
+
+                    b.HasIndex("ClientId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_research_sessions_client_id_created_at");
 
                     b.ToTable("research_sessions", null, t =>
                         {

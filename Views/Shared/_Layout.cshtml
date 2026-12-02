@@ -1,54 +1,67 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="h-full bg-slate-50">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - SAP Intelligence Hub</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/myFirstDotnetProject.styles.css" asp-append-version="true" />
+    <script src="~/js/client-identity.js" asp-append-version="true"></script>
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark bg-primary border-bottom box-shadow mb-4">
-            <div class="container">
-                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">SAP Intelligence Hub</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="切換導覽列">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-white" asp-area="" asp-controller="Home" asp-action="Index">首頁</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-white" asp-area="" asp-controller="Research" asp-action="History">歷史紀錄</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-white" href="/health" target="_blank" rel="noopener noreferrer">系統健康狀態</a>
-                        </li>
-                    </ul>
+<body class="min-h-full flex flex-col text-slate-800 antialiased">
+    <header class="bg-blue-700 text-white shadow-sm sticky top-0 z-30">
+        <nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-8">
+                    <a class="flex items-center gap-2 text-lg font-bold tracking-tight text-white hover:text-blue-100 transition"
+                       asp-area="" asp-controller="Home" asp-action="Index">
+                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/15 text-sm font-extrabold">SAP</span>
+                        <span>SAP Intelligence Hub</span>
+                    </a>
+                    <div class="hidden sm:flex items-center gap-1">
+                        <a class="px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600/80 hover:text-white transition"
+                           asp-area="" asp-controller="Home" asp-action="Index">首頁</a>
+                        <a class="px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600/80 hover:text-white transition"
+                           asp-area="" asp-controller="Research" asp-action="History">歷史紀錄</a>
+                        <a class="px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600/80 hover:text-white transition"
+                           href="/health" target="_blank" rel="noopener noreferrer">系統健康狀態</a>
+                    </div>
                 </div>
+                <button id="mobileMenuBtn"
+                        type="button"
+                        class="sm:hidden inline-flex items-center justify-center p-2 rounded-md text-blue-100 hover:bg-blue-600 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/60"
+                        aria-controls="mobileMenu"
+                        aria-expanded="false"
+                        aria-label="切換導覽列">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                    </svg>
+                </button>
+            </div>
+            <div id="mobileMenu" class="hidden sm:hidden pb-3 pt-1 space-y-1 border-t border-blue-600">
+                <a class="block px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600 hover:text-white"
+                   asp-area="" asp-controller="Home" asp-action="Index">首頁</a>
+                <a class="block px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600 hover:text-white"
+                   asp-area="" asp-controller="Research" asp-action="History">歷史紀錄</a>
+                <a class="block px-3 py-2 rounded-md text-sm font-medium text-blue-50 hover:bg-blue-600 hover:text-white"
+                   href="/health" target="_blank" rel="noopener noreferrer">系統健康狀態</a>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-4">
-            @RenderBody()
-        </main>
-    </div>
 
-    <footer class="border-top footer text-muted py-3">
-        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <main role="main" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        @RenderBody()
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white text-slate-500">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>&copy; 2026 - SAP Intelligence Hub</span>
-            <span class="small">AI-Powered SAP Research &amp; Intelligence Platform</span>
+            <span class="text-xs text-slate-400">AI-Powered SAP Research &amp; Intelligence Platform</span>
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/research-progress.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

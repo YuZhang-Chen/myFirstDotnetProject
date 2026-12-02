@@ -12,6 +12,14 @@ namespace myFirstDotnetProject.Orchestrator;
 
 public class ResearchOrchestrator : IResearchOrchestrator
 {
+    private const int ProgressAnalyzingTopic = 15;
+    private const int ProgressCollectingDataStart = 35;
+    private const int ProgressCollectingDataDone = 55;
+    private const int ProgressAnalyzingDataStart = 60;
+    private const int ProgressAnalyzingDataDone = 80;
+    private const int ProgressGeneratingReport = 85;
+    private const int ProgressCompleted = 100;
+
     private const string TopicPlannerSystemPrompt = """
         你是 SAP Intelligence Hub 的研究任務規劃師（Orchestrator Planner）。
         請分析使用者輸入的 SAP 研究主題，拆解為結構化的研究計畫。
@@ -70,11 +78,11 @@ public class ResearchOrchestrator : IResearchOrchestrator
         try
         {
             // 階段 1：分析研究主題（15%）
-            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.AnalyzingTopic, 15, null, cancellationToken);
+            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.AnalyzingTopic, ProgressAnalyzingTopic, null, cancellationToken);
             var plan = await PlanTopicAsync(session.Topic, cancellationToken);
 
-            // 階段 2：蒐集相關資料（40%）
-            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.CollectingData, 40, null, cancellationToken);
+            // 階段 2：蒐集相關資料（35% → 寫入後 55%）
+            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.CollectingData, ProgressCollectingDataStart, null, cancellationToken);
             var collection = await _researchAgent.CollectAsync(plan, cancellationToken);
 
             if (collection.Sources.Count == 0)
@@ -113,10 +121,11 @@ public class ResearchOrchestrator : IResearchOrchestrator
                 session.Sources.Add(entity);
             }
 
+            session.ProgressPercentage = ProgressCollectingDataDone;
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            // 階段 3：分析及整理資料（70%）
-            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.AnalyzingData, 70, null, cancellationToken);
+            // 階段 3：分析及整理資料（60% → 寫入後 80%）
+            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.AnalyzingData, ProgressAnalyzingDataStart, null, cancellationToken);
             var analysis = await _analysisAgent.AnalyzeAsync(plan, collection, cancellationToken);
 
             for (var i = 0; i < persistedSources.Count && i < analysis.AnalyzedSources.Count; i++)
@@ -127,17 +136,18 @@ public class ResearchOrchestrator : IResearchOrchestrator
                 persistedSources[i].Summary = analyzed.Summary;
             }
 
+            session.ProgressPercentage = ProgressAnalyzingDataDone;
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            // 階段 4：產生研究報告（90%）
-            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.GeneratingReport, 90, null, cancellationToken);
+            // 階段 4：產生研究報告（85%）
+            await UpdateProgressAsync(session, ResearchStatus.Running, ResearchStage.GeneratingReport, ProgressGeneratingReport, null, cancellationToken);
             var report = await _reportAgent.GenerateReportAsync(plan, analysis, cancellationToken);
 
             // 階段 5：完成研究（100%）
             session.ReportMarkdown = report.ReportMarkdown;
             session.CompletedAt = DateTimeOffset.UtcNow;
             session.CurrentStage = ResearchStage.Completed;
-            session.ProgressPercentage = 100;
+            session.ProgressPercentage = ProgressCompleted;
             session.Status = collection.HasPartialFailures
                 ? ResearchStatus.PartiallyCompleted
                 : ResearchStatus.Completed;

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Phase 7 - 整合研究進度顯示及歷史紀錄
+- 更新 `ResearchSession` 與 `AppDbContext` 新增必填匿名識別碼欄位 `client_id`（`varchar(128)`）及複合索引 `ix_research_sessions_client_id_created_at`，並建立 `AddClientIdToResearchSessions` EF Core Migration（同步清除 Phase 1–6 測試階段無主舊紀錄）
+- 新增 `Options/ClientIdentityOptions.cs`、`Services/Identity/IClientIdentityService` / `ClientIdentityService` 與 `wwwroot/js/client-identity.js`，以 256-bit 密碼學高熵亂數實作 Browser `localStorage` + 同源 Cookie 雙軌同步與 `X-Client-Id` Header 支援，符合 FR26、NFR07 與 AC12
+- 重構 `IResearchHistoryService` / `ResearchHistoryService` 強制全面套用 `clientId` 存取隔離，新增關鍵字搜尋、狀態篩選、批次狀態查詢（`GetSessionStatusesAsync`）與系統重啟中斷任務復原（`RecoverInterruptedSessionsAsync`），並整合至 `ResearchWorkerService` 與 `ResearchOrchestrator` 階段進度常數
+- 更新 `HomeController`、`ResearchController`（新增 `/Research/Statuses` 批次輪詢 API 與 `/Research/Retry` 失敗重新研究端點）、`ViewModels/ResearchViewModels.cs` 與 `Program.cs` DI 註冊
+- 新增 `ClientIdentityServiceTests` 與 `ResearchControllerPhase7Tests` 並擴充 `ResearchHistoryServiceTests`、`MarkdownReportRendererTests` 與 `ResearchControllerExportPdfTests`，全專案 91 項離線單元測試全數通過
+
 ### Phase 6 - 實作 Report Agent 及 PDF 匯出
 - 安裝 `Markdig`（1.6.0）與 `QuestPDF`（2026.9.2），新增 `Options/ReportOptions.cs` 與 `appsettings.json` 之 `Report` 組態區段
 - 建立 `Services/Reporting/` 模組：實作 `IReportMarkdownPostProcessor` / `ReportMarkdownPostProcessor`（外層圍欄剝除、H1 補齊、確定性「資料來源引用」表格附加與空資料警語）並強化 `Agents/ReportAgent.cs`（FR15–FR19 動態章節與行內引用 Prompt、有效來源排序與上限控管）

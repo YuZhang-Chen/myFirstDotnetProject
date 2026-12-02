@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using myFirstDotnetProject.Models;
+using myFirstDotnetProject.Services.Identity.Interfaces;
 using myFirstDotnetProject.Services.Interfaces;
 using myFirstDotnetProject.ViewModels;
 
@@ -9,15 +10,18 @@ namespace myFirstDotnetProject.Controllers;
 public class HomeController : Controller
 {
     private readonly IResearchHistoryService _historyService;
+    private readonly IClientIdentityService _clientIdentityService;
     private readonly ILlmClientService _llmClientService;
     private readonly ILogger<HomeController> _logger;
 
     public HomeController(
         IResearchHistoryService historyService,
+        IClientIdentityService clientIdentityService,
         ILlmClientService llmClientService,
         ILogger<HomeController> logger)
     {
         _historyService = historyService;
+        _clientIdentityService = clientIdentityService;
         _llmClientService = llmClientService;
         _logger = logger;
     }
@@ -34,7 +38,14 @@ public class HomeController : Controller
             if (isConnected)
             {
                 statusMessage = "PostgreSQL 資料庫連線正常";
-                recentSessions = await _historyService.GetHistoryAsync(take: 3, cancellationToken);
+                var clientId = _clientIdentityService.GetCurrentClientId();
+                if (!string.IsNullOrWhiteSpace(clientId))
+                {
+                    recentSessions = await _historyService.GetHistoryAsync(
+                        clientId,
+                        take: 3,
+                        cancellationToken: cancellationToken);
+                }
             }
             else
             {

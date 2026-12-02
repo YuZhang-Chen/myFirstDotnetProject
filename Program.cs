@@ -16,6 +16,8 @@ using myFirstDotnetProject.Services.DataSources.Collectors;
 using myFirstDotnetProject.Services.DataSources.Interfaces;
 using myFirstDotnetProject.Services.DataSources.WebSearch;
 using myFirstDotnetProject.Services.HealthChecks;
+using myFirstDotnetProject.Services.Identity;
+using myFirstDotnetProject.Services.Identity.Interfaces;
 using myFirstDotnetProject.Services.Interfaces;
 using myFirstDotnetProject.Services.Reporting;
 using myFirstDotnetProject.Services.Reporting.Interfaces;
@@ -106,6 +108,12 @@ builder.Services.Configure<ReportOptions>(
 builder.Services.AddSingleton<IReportMarkdownPostProcessor, ReportMarkdownPostProcessor>();
 builder.Services.AddSingleton<IMarkdownReportRenderer, MarkdownReportRenderer>();
 builder.Services.AddSingleton<IReportPdfExporter, QuestPdfReportExporter>();
+
+// Phase 7 匿名瀏覽器識別與歷史紀錄隔離組態
+builder.Services.AddHttpContextAccessor();
+builder.Services.Configure<ClientIdentityOptions>(
+    builder.Configuration.GetSection(ClientIdentityOptions.SectionName));
+builder.Services.AddScoped<IClientIdentityService, ClientIdentityService>();
 
 builder.Services.AddScoped<IResearchHistoryService, ResearchHistoryService>();
 builder.Services.AddScoped<IResearchAgent, ResearchAgent>();

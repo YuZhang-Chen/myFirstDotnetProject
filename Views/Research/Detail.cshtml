@@ -4,106 +4,190 @@
     ViewData["Title"] = $"研究詳情 #{Model.Id}";
     var isInProgress = Model.Status is ResearchStatus.Pending or ResearchStatus.Running;
     var hasReport = !string.IsNullOrWhiteSpace(Model.ReportMarkdown);
+    var currentStageNum = (int)Model.CurrentStage;
+    var isFailed = Model.Status == ResearchStatus.Failed;
+    var isCompleted = Model.Status is ResearchStatus.Completed or ResearchStatus.PartiallyCompleted;
+
+    var stages = new (int Index, string Label)[]
+    {
+        (1, "分析研究主題"),
+        (2, "蒐集相關資料"),
+        (3, "分析及整理資料"),
+        (4, "產生研究報告"),
+        (5, "完成研究")
+    };
+
+    var activeSourceCount = Model.Sources.Count(s => !s.IsDuplicate);
+    var duplicateSourceCount = Model.Sources.Count(s => s.IsDuplicate);
+    var highCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.High);
+    var mediumCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.Medium);
+    var lowCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.Low);
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-    <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="text-muted">#@Model.Id</span>
-            <span id="statusBadge" class="badge @Model.Status.ToBadgeClass()">@Model.Status.ToDisplayName()</span>
-        </div>
-        <h1 class="h3 fw-bold mb-1">@Model.Topic</h1>
-        <div class="small text-muted d-flex flex-wrap gap-3">
-            <span>建立時間：@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
-            @if (Model.CompletedAt.HasValue)
-            {
-                <span>完成時間：@Model.CompletedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
-            }
-        </div>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        @if (hasReport)
-        {
-            <a class="btn btn-primary"
-               asp-controller="Research"
-               asp-action="ExportPdf"
-               asp-route-id="@Model.Id">
-                匯出 PDF 報告
-            </a>
-        }
-        <a class="btn btn-outline-secondary" asp-controller="Research" asp-action="History">返回歷史紀錄</a>
-        <button type="button"
-                class="btn btn-outline-danger"
-                data-bs-toggle="modal"
-                data-bs-target="#deleteDetailModal">
-            刪除此筆紀錄
-        </button>
-    </div>
-</div>
-
-@if (TempData["ErrorMessage"] is string tempError)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @tempError
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
-    </div>
-}
-
-@if (TempData["SuccessMessage"] is string tempSuccess)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @tempSuccess
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
-    </div>
-}
-
-@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
-{
-    var isPartialWarning = Model.Status == ResearchStatus.PartiallyCompleted;
-    <div class="alert @(isPartialWarning ? "alert-warning" : "alert-danger")" role="alert">
-        <strong>@(isPartialWarning ? "部分來源提醒：" : "錯誤訊息：")</strong>@Model.ErrorMessage
-    </div>
-}
-
-<section class="card shadow-sm mb-4">
-    <div class="card-body p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <h2 class="h6 mb-0">研究執行進度</h2>
-            <span class="small text-muted">
-                目前階段：<strong id="stageDisplay">@Model.CurrentStage.ToDisplayName()</strong>（<span id="progressPercent">@Model.ProgressPercentage</span>%）
-            </span>
-        </div>
-        <div id="progressContainer" class="progress" style="height: 12px;" role="progressbar"
-             aria-valuenow="@Model.ProgressPercentage" aria-valuemin="0" aria-valuemax="100">
-            <div id="progressBar"
-                 class="progress-bar @(isInProgress ? "progress-bar-striped progress-bar-animated" : null)"
-                 style="width: @Model.ProgressPercentage%"></div>
-        </div>
-        @if (isInProgress)
-        {
-            <div id="pollingHint" class="small text-muted mt-2">
-                Multi-Agent 正在背景執行研究任務，頁面會自動更新進度並於完成後載入報告...
+<div class="space-y-6">
+    <!-- 頁首標題與操作列 -->
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-1.5">
+            <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-slate-400">#@Model.Id</span>
+                <span id="statusBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium @Model.Status.ToBadgeClass()">
+                    @Model.Status.ToDisplayName()
+                </span>
             </div>
-        }
-    </div>
-</section>
-
-<section class="card shadow-sm mb-4">
-    <div class="card-body p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="h5 mb-0">研究報告</h2>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">@Model.Topic</h1>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-500">
+                <span>建立時間：@Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+                @if (Model.CompletedAt.HasValue)
+                {
+                    <span>完成時間：@Model.CompletedAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+                }
+                else if (isInProgress)
+                {
+                    <span>已執行時間：<strong id="liveElapsedTime" class="text-slate-700 font-medium">計算中...</strong></span>
+                }
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
             @if (hasReport)
             {
-                <div class="d-flex flex-wrap gap-2">
-                    <button class="btn btn-sm btn-outline-secondary"
+                <a class="inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition"
+                   asp-controller="Research"
+                   asp-action="ExportPdf"
+                   asp-route-id="@Model.Id">
+                    匯出 PDF 報告
+                </a>
+            }
+            @if (isFailed)
+            {
+                <form asp-controller="Research" asp-action="Retry" asp-route-id="@Model.Id" method="post" data-sync-client-id>
+                    <button type="submit"
+                            class="inline-flex items-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition cursor-pointer">
+                        重新研究此主題
+                    </button>
+                </form>
+            }
+            <a class="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
+               asp-controller="Research" asp-action="History">
+                返回歷史紀錄
+            </a>
+            <button type="button"
+                    data-open-dialog="deleteDetailDialog"
+                    class="inline-flex items-center rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 transition cursor-pointer">
+                刪除此筆紀錄
+            </button>
+        </div>
+    </div>
+
+    @if (TempData["ErrorMessage"] is string tempError)
+    {
+        <div role="alert" class="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <span>@tempError</span>
+            <button type="button" data-dismiss-alert aria-label="關閉" class="text-rose-500 hover:text-rose-700 font-bold leading-none">&times;</button>
+        </div>
+    }
+
+    @if (TempData["SuccessMessage"] is string tempSuccess)
+    {
+        <div role="alert" class="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <span>@tempSuccess</span>
+            <button type="button" data-dismiss-alert aria-label="關閉" class="text-emerald-500 hover:text-emerald-700 font-bold leading-none">&times;</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        var isPartialWarning = Model.Status == ResearchStatus.PartiallyCompleted;
+        <div role="alert" class="rounded-xl border px-4 py-3 text-sm @(isPartialWarning ? "border-amber-200 bg-amber-50 text-amber-900" : "border-rose-200 bg-rose-50 text-rose-800")">
+            <strong class="font-semibold">@(isPartialWarning ? "部分來源提醒：" : "錯誤訊息：")</strong>@Model.ErrorMessage
+        </div>
+    }
+
+    <!-- 研究執行進度（5 階段 Stepper + 百分比進度條） -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base font-bold text-slate-900">研究執行進度</h2>
+            <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-600">
+                <span>
+                    目前階段：<strong id="stageDisplay" class="text-slate-900">@Model.CurrentStage.ToDisplayName()</strong>（<span id="progressPercent" class="font-semibold text-blue-700">@Model.ProgressPercentage</span>%）
+                </span>
+                @if (isInProgress)
+                {
+                    <span class="text-slate-400">|</span>
+                    <span>已蒐集來源：<strong id="liveSourceCount" class="text-slate-900">@Model.Sources.Count</strong> 筆</span>
+                }
+            </div>
+        </div>
+
+        <ol id="researchStepper" class="research-stepper mb-5" aria-label="研究執行五階段">
+            @foreach (var step in stages)
+            {
+                string stepClass;
+                string dotText;
+                if (isCompleted || step.Index < currentStageNum)
+                {
+                    stepClass = "step-completed";
+                    dotText = "✓";
+                }
+                else if (step.Index == currentStageNum)
+                {
+                    if (isFailed)
+                    {
+                        stepClass = "step-failed";
+                        dotText = "✕";
+                    }
+                    else
+                    {
+                        stepClass = "step-active";
+                        dotText = step.Index.ToString();
+                    }
+                }
+                else
+                {
+                    stepClass = "step-pending";
+                    dotText = step.Index.ToString();
+                }
+
+                <li class="step-item @stepClass" data-step-index="@step.Index">
+                    <span class="step-dot" aria-hidden="true">@dotText</span>
+                    <span class="step-label">@step.Label</span>
+                </li>
+            }
+        </ol>
+
+        <div id="progressContainer"
+             class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70"
+             role="progressbar"
+             aria-valuenow="@Model.ProgressPercentage"
+             aria-valuemin="0"
+             aria-valuemax="100">
+            <div id="progressBar"
+                 class="h-full rounded-full transition-all duration-500 @(isFailed ? "bg-rose-500" : isCompleted ? "bg-emerald-500" : "bg-blue-600") @(isInProgress ? "progress-bar-animated" : null)"
+                 style="width: @Model.ProgressPercentage%"></div>
+        </div>
+
+        @if (isInProgress)
+        {
+            <p id="pollingHint" class="text-xs text-slate-500 mt-3">
+                Multi-Agent 正在背景執行研究任務，頁面會自動更新進度並於完成後載入報告...
+            </p>
+        }
+    </section>
+
+    <!-- 研究報告內容 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="text-lg font-bold text-slate-900">研究報告</h2>
+            @if (hasReport)
+            {
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="toggleRawMarkdownBtn"
                             type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#rawMarkdownCollapse"
+                            class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
                             aria-expanded="false"
-                            aria-controls="rawMarkdownCollapse">
+                            aria-controls="rawMarkdownPanel">
                         檢視原始 Markdown
                     </button>
-                    <a class="btn btn-sm btn-primary"
+                    <a class="inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 transition"
                        asp-controller="Research"
                        asp-action="ExportPdf"
                        asp-route-id="@Model.Id">
@@ -112,14 +196,15 @@
                 </div>
             }
         </div>
+
         @if (!hasReport)
         {
-            <div class="text-muted py-3">
+            <div class="py-6 text-sm text-slate-500">
                 @if (isInProgress)
                 {
                     <span>研究報告產生中，請稍候...</span>
                 }
-                else if (Model.Status == ResearchStatus.Failed)
+                else if (isFailed)
                 {
                     <span>本次研究任務未能完成，系統未產生研究報告。</span>
                 }
@@ -135,81 +220,74 @@
                 @Html.Raw(Model.ReportHtml)
             </article>
 
-            <div class="collapse mt-4" id="rawMarkdownCollapse">
-                <div class="border-top pt-3">
-                    <div class="small text-muted mb-2">原始 Markdown 內容</div>
-                    <pre class="bg-light p-3 rounded border mb-0" style="white-space: pre-wrap;">@Model.ReportMarkdown</pre>
-                </div>
+            <div id="rawMarkdownPanel" class="hidden mt-6 pt-4 border-t border-slate-200">
+                <div class="text-xs font-semibold text-slate-500 mb-2">原始 Markdown 內容</div>
+                <pre class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-800 overflow-x-auto whitespace-pre-wrap">@Model.ReportMarkdown</pre>
             </div>
         }
-    </div>
-</section>
+    </section>
 
-<section class="card shadow-sm">
-    <div class="card-body p-4">
-        @{
-            var activeSourceCount = Model.Sources.Count(s => !s.IsDuplicate);
-            var duplicateSourceCount = Model.Sources.Count(s => s.IsDuplicate);
-            var highCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.High);
-            var mediumCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.Medium);
-            var lowCredCount = Model.Sources.Count(s => s.Credibility == CredibilityLevel.Low);
-        }
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h2 class="h5 mb-0">資料來源引用（@Model.Sources.Count）</h2>
+    <!-- 資料來源引用 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="text-lg font-bold text-slate-900">資料來源引用（@Model.Sources.Count）</h2>
             @if (Model.Sources.Count > 0)
             {
-                <div class="d-flex flex-wrap align-items-center gap-1 small">
-                    <span class="badge bg-light text-dark border">有效 @activeSourceCount</span>
-                    <span class="badge bg-secondary">重複 @duplicateSourceCount</span>
-                    <span class="badge bg-success">高可信度 @highCredCount</span>
-                    <span class="badge bg-warning text-dark">中可信度 @mediumCredCount</span>
-                    <span class="badge bg-danger">低可信度 @lowCredCount</span>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-medium bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300">有效 @activeSourceCount</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-medium bg-slate-200 text-slate-700">重複 @duplicateSourceCount</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-300">高可信度 @highCredCount</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-medium bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300">中可信度 @mediumCredCount</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-medium bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-300">低可信度 @lowCredCount</span>
                 </div>
             }
         </div>
 
         @if (Model.Sources.Count == 0)
         {
-            <p class="text-muted mb-0">尚無蒐集到的資料來源。</p>
+            <p class="text-sm text-slate-500">尚無蒐集到的資料來源。</p>
         }
         else
         {
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                    <thead class="table-light">
+            <div class="overflow-x-auto -mx-5 sm:mx-0">
+                <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
                         <tr>
-                            <th>來源類型</th>
-                            <th>標題與網址</th>
-                            <th>可信度</th>
-                            <th>抓取狀態</th>
-                            <th>發布日期</th>
+                            <th class="px-4 py-3 text-left font-semibold">來源類型</th>
+                            <th class="px-4 py-3 text-left font-semibold">標題與網址</th>
+                            <th class="px-4 py-3 text-left font-semibold whitespace-nowrap">可信度</th>
+                            <th class="px-4 py-3 text-left font-semibold whitespace-nowrap">抓取狀態</th>
+                            <th class="px-4 py-3 text-left font-semibold whitespace-nowrap">發布日期</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-slate-100 bg-white">
                         @foreach (var src in Model.Sources)
                         {
-                            <tr class="@(src.IsDuplicate ? "table-secondary text-muted" : null)">
-                                <td class="small">@src.SourceType.ToDisplayName()</td>
-                                <td>
-                                    <a href="@src.Url" target="_blank" rel="noopener noreferrer" class="fw-semibold text-decoration-none">
-                                        @src.Title
-                                    </a>
-                                    @if (src.IsDuplicate)
-                                    {
-                                        <span class="badge bg-secondary ms-1">重複</span>
-                                    }
+                            <tr class="@(src.IsDuplicate ? "bg-slate-50/80 text-slate-400" : "hover:bg-slate-50/60")">
+                                <td class="px-4 py-3 text-xs whitespace-nowrap text-slate-600">@src.SourceType.ToDisplayName()</td>
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <a href="@src.Url" target="_blank" rel="noopener noreferrer"
+                                           class="font-semibold text-blue-700 hover:text-blue-900 hover:underline break-words">
+                                            @src.Title
+                                        </a>
+                                        @if (src.IsDuplicate)
+                                        {
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-200 text-slate-600">重複</span>
+                                        }
+                                    </div>
                                     @if (!string.IsNullOrWhiteSpace(src.Summary))
                                     {
-                                        <div class="small text-muted mt-1">@src.Summary</div>
+                                        <p class="text-xs text-slate-500 mt-1 leading-relaxed">@src.Summary</p>
                                     }
                                 </td>
-                                <td>
-                                    <span class="badge @src.Credibility.ToBadgeClass()">
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium @src.Credibility.ToBadgeClass()">
                                         @src.Credibility.ToDisplayName()
                                     </span>
                                 </td>
-                                <td class="small">@src.FetchStatus.ToDisplayName()</td>
-                                <td class="small text-muted">
+                                <td class="px-4 py-3 text-xs whitespace-nowrap text-slate-600">@src.FetchStatus.ToDisplayName()</td>
+                                <td class="px-4 py-3 text-xs whitespace-nowrap text-slate-500">
                                     @(src.PublishedAt.HasValue ? src.PublishedAt.Value.ToLocalTime().ToString("yyyy-MM-dd") : "-")
                                 </td>
                             </tr>
@@ -218,80 +296,58 @@
                 </table>
             </div>
         }
-    </div>
-</section>
-
-<!-- 刪除確認 Modal -->
-<div class="modal fade" id="deleteDetailModal" tabindex="-1" aria-labelledby="deleteDetailModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title fs-5" id="deleteDetailModalLabel">確認刪除此筆研究紀錄</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <div class="modal-body">
-                <p class="mb-0">確定要刪除 <strong>#@Model.Id「@Model.Topic」</strong> 嗎？此操作無法復原。</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                <form asp-controller="Research" asp-action="Delete" asp-route-id="@Model.Id" method="post">
-                    <button type="submit" class="btn btn-danger">確認刪除</button>
-                </form>
-            </div>
-        </div>
-    </div>
+    </section>
 </div>
 
-@if (isInProgress)
-{
-    @section Scripts {
+<!-- 刪除確認 Dialog -->
+<dialog id="deleteDetailDialog" class="m-auto w-full max-w-md rounded-2xl border border-slate-200 p-0 shadow-xl">
+    <div class="p-6">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-lg font-bold text-slate-900">確認刪除此筆研究紀錄</h2>
+            <button type="button" data-close-dialog aria-label="關閉" class="text-slate-400 hover:text-slate-600 text-xl leading-none cursor-pointer">&times;</button>
+        </div>
+        <p class="text-sm text-slate-600 mb-6">
+            確定要刪除 <strong class="text-slate-900">#@Model.Id「@Model.Topic」</strong> 嗎？此操作將一併移除相關資料來源且無法復原。
+        </p>
+        <div class="flex justify-end gap-2">
+            <button type="button" data-close-dialog
+                    class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                取消
+            </button>
+            <form asp-controller="Research" asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                <button type="submit"
+                        class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition cursor-pointer">
+                    確認刪除
+                </button>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+@section Scripts {
+    <script>
+        (function () {
+            const toggleBtn = document.getElementById('toggleRawMarkdownBtn');
+            const rawPanel = document.getElementById('rawMarkdownPanel');
+            if (toggleBtn && rawPanel) {
+                toggleBtn.addEventListener('click', function () {
+                    const isHidden = rawPanel.classList.toggle('hidden');
+                    toggleBtn.setAttribute('aria-expanded', String(!isHidden));
+                    toggleBtn.textContent = isHidden ? '檢視原始 Markdown' : '隱藏原始 Markdown';
+                });
+            }
+        })();
+    </script>
+
+    @if (isInProgress)
+    {
         <script>
-            (() => {
-                const statusUrl = '@Url.Action("Status", "Research", new { id = Model.Id })';
-                const statusBadge = document.getElementById('statusBadge');
-                const stageDisplay = document.getElementById('stageDisplay');
-                const progressPercent = document.getElementById('progressPercent');
-                const progressBar = document.getElementById('progressBar');
-                const progressContainer = document.getElementById('progressContainer');
-
-                async function pollStatus() {
-                    try {
-                        const response = await fetch(statusUrl, { cache: 'no-store' });
-                        if (!response.ok) {
-                            return;
-                        }
-
-                        const data = await response.json();
-                        if (statusBadge) {
-                            statusBadge.textContent = data.statusDisplay;
-                            statusBadge.className = `badge ${data.statusBadgeClass}`;
-                        }
-                        if (stageDisplay) {
-                            stageDisplay.textContent = data.stageDisplay;
-                        }
-                        if (progressPercent) {
-                            progressPercent.textContent = data.progressPercentage;
-                        }
-                        if (progressBar) {
-                            progressBar.style.width = `${data.progressPercentage}%`;
-                        }
-                        if (progressContainer) {
-                            progressContainer.setAttribute('aria-valuenow', data.progressPercentage);
-                        }
-
-                        if (data.isTerminal) {
-                            window.location.reload();
-                            return;
-                        }
-                    } catch (err) {
-                        console.warn('輪詢研究進度時發生暫時性錯誤：', err);
-                    }
-
-                    window.setTimeout(pollStatus, 2000);
-                }
-
-                window.setTimeout(pollStatus, 1500);
-            })();
+            if (window.SapHubProgress) {
+                window.SapHubProgress.initDetailProgressPolling({
+                    statusUrl: '@Url.Action("Status", "Research", new { id = Model.Id })',
+                    createdAtIso: '@Model.CreatedAt.UtcDateTime.ToString("O")'
+                });
+            }
         </script>
     }
 }

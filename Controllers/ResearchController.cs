@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using myFirstDotnetProject.Models.Enums;
 using myFirstDotnetProject.Orchestrator.Interfaces;
+using myFirstDotnetProject.Services.Identity.Interfaces;
 using myFirstDotnetProject.Services.Interfaces;
 using myFirstDotnetProject.Services.Reporting.Interfaces;
 using myFirstDotnetProject.ViewModels;
@@ -10,6 +11,7 @@ namespace myFirstDotnetProject.Controllers;
 public class ResearchController : Controller
 {
     private readonly IResearchHistoryService _historyService;
+    private readonly IClientIdentityService _clientIdentityService;
     private readonly IResearchTaskQueue _taskQueue;
     private readonly IMarkdownReportRenderer _markdownRenderer;
     private readonly IReportPdfExporter _pdfExporter;
@@ -17,12 +19,14 @@ public class ResearchController : Controller
 
     public ResearchController(
         IResearchHistoryService historyService,
+        IClientIdentityService clientIdentityService,
         IResearchTaskQueue taskQueue,
         IMarkdownReportRenderer markdownRenderer,
         IReportPdfExporter pdfExporter,
         ILogger<ResearchController> logger)
     {
         _historyService = historyService;
+        _clientIdentityService = clientIdentityService;
         _taskQueue = taskQueue;
         _markdownRenderer = markdownRenderer;
         _pdfExporter = pdfExporter;
@@ -30,14 +34,41 @@ public class ResearchController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> History(CancellationToken cancellationToken)
+    public async Task<IActionResult> History(
+        string? q = null,
+        ResearchStatus? status = null,
+        CancellationToken cancellationToken = default)
     {
+        var normalizedKeyword = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
+
         try
         {
-            var sessions = await _historyService.GetHistoryAsync(cancellationToken: cancellationToken);
+            var clientId = _clientIdentityService.GetCurrentClientId();
+            if (string.IsNullOrWhiteSpace(clientId))
+            {
+                return View(new ResearchHistoryPageViewModel
+                {
+                    SearchKeyword = normalizedKeyword,
+                    StatusFilter = status,
+                    TotalCount = 0
+                });
+            }
+
+            var totalCount = await _historyService.GetHistoryCountAsync(clientId, cancellationToken);
+            var sessions = totalCount > 0
+                ? await _historyService.GetHistoryAsync(
+                    clientId,
+                    searchKeyword: normalizedKeyword,
+                    statusFilter: status,
+                    cancellationToken: cancellationToken)
+                : [];
+
             return View(new ResearchHistoryPageViewModel
             {
-                Sessions = sessions
+                Sessions = sessions,
+                SearchKeyword = normalizedKeyword,
+                StatusFilter = status,
+                TotalCount = totalCount
             });
         }
         catch (Exception ex)
@@ -45,6 +76,8 @@ public class ResearchController : Controller
             _logger.LogError(ex, "讀取歷史研究紀錄失敗。");
             return View(new ResearchHistoryPageViewModel
             {
+                SearchKeyword = normalizedKeyword,
+                StatusFilter = status,
                 ErrorMessage = "無法讀取資料庫中的歷史研究紀錄，請確認 PostgreSQL 服務是否正常運作。"
             });
         }
@@ -53,12 +86,19 @@ public class ResearchController : Controller
     [HttpGet]
     public async Task<IActionResult> Detail(int id, CancellationToken cancellationToken)
     {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，可能已被刪除或屬於其他瀏覽器。";
+            return RedirectToAction(nameof(History));
+        }
+
         try
         {
-            var detail = await _historyService.GetSessionDetailAsync(id, cancellationToken);
+            var detail = await _historyService.GetSessionDetailAsync(id, clientId, cancellationToken);
             if (detail is null)
             {
-                TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，可能已被刪除。";
+                TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，可能已被刪除或屬於其他瀏覽器。";
                 return RedirectToAction(nameof(History));
             }
 
@@ -80,10 +120,17 @@ public class ResearchController : Controller
     [HttpGet]
     public async Task<IActionResult> ExportPdf(int id, CancellationToken cancellationToken)
     {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，無法匯出 PDF。";
+            return RedirectToAction(nameof(History));
+        }
+
         ResearchDetailViewModel? detail;
         try
         {
-            detail = await _historyService.GetSessionDetailAsync(id, cancellationToken);
+            detail = await _historyService.GetSessionDetailAsync(id, clientId, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -120,37 +167,61 @@ public class ResearchController : Controller
     [HttpGet]
     public async Task<IActionResult> Status(int id, CancellationToken cancellationToken)
     {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            return NotFound(new { message = $"找不到編號 #{id} 的研究紀錄。" });
+        }
+
         try
         {
-            var detail = await _historyService.GetSessionDetailAsync(id, cancellationToken);
-            if (detail is null)
+            var statuses = await _historyService.GetSessionStatusesAsync([id], clientId, cancellationToken);
+            var status = statuses.FirstOrDefault();
+            if (status is null)
             {
                 return NotFound(new { message = $"找不到編號 #{id} 的研究紀錄。" });
             }
 
-            var isTerminal = detail.Status is ResearchStatus.Completed
-                or ResearchStatus.PartiallyCompleted
-                or ResearchStatus.Failed;
-
-            return Json(new ResearchStatusViewModel
-            {
-                Id = detail.Id,
-                Status = detail.Status.ToString(),
-                StatusDisplay = detail.Status.ToDisplayName(),
-                StatusBadgeClass = detail.Status.ToBadgeClass(),
-                CurrentStage = detail.CurrentStage.ToString(),
-                StageDisplay = detail.CurrentStage.ToDisplayName(),
-                ProgressPercentage = detail.ProgressPercentage,
-                SourceCount = detail.Sources.Count,
-                HasReport = !string.IsNullOrWhiteSpace(detail.ReportMarkdown),
-                ErrorMessage = detail.ErrorMessage,
-                IsTerminal = isTerminal
-            });
+            return Json(status);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "查詢研究紀錄 #{SessionId} 進度狀態失敗。", id);
             return StatusCode(StatusCodes.Status500InternalServerError, new { message = "查詢研究進度時發生錯誤。" });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Statuses(string? ids, CancellationToken cancellationToken)
+    {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(ids))
+        {
+            return Json(Array.Empty<ResearchStatusViewModel>());
+        }
+
+        var parsedIds = ids
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(token => int.TryParse(token, out var value) ? value : 0)
+            .Where(value => value > 0)
+            .Distinct()
+            .Take(50)
+            .ToArray();
+
+        if (parsedIds.Length == 0)
+        {
+            return Json(Array.Empty<ResearchStatusViewModel>());
+        }
+
+        try
+        {
+            var statuses = await _historyService.GetSessionStatusesAsync(parsedIds, clientId, cancellationToken);
+            return Json(statuses);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "批次查詢研究進度狀態失敗。IDs：{Ids}", ids);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "批次查詢研究進度時發生錯誤。" });
         }
     }
 
@@ -171,7 +242,8 @@ public class ResearchController : Controller
 
         try
         {
-            var session = await _historyService.CreateSessionAsync(input.Topic, cancellationToken);
+            var clientId = _clientIdentityService.GetOrCreateClientId();
+            var session = await _historyService.CreateSessionAsync(input.Topic, clientId, cancellationToken);
             await _taskQueue.EnqueueAsync(session.Id, cancellationToken);
 
             TempData["SuccessMessage"] = $"已建立並啟動研究任務 #{session.Id}，Multi-Agent 正在背景執行中。";
@@ -187,11 +259,52 @@ public class ResearchController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Retry(int id, CancellationToken cancellationToken)
     {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，無法重新執行。";
+            return RedirectToAction(nameof(History));
+        }
+
         try
         {
-            var deleted = await _historyService.DeleteSessionAsync(id, cancellationToken);
+            var existing = await _historyService.GetSessionDetailAsync(id, clientId, cancellationToken);
+            if (existing is null)
+            {
+                TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，無法重新執行。";
+                return RedirectToAction(nameof(History));
+            }
+
+            var newSession = await _historyService.CreateSessionAsync(existing.Topic, clientId, cancellationToken);
+            await _taskQueue.EnqueueAsync(newSession.Id, cancellationToken);
+
+            TempData["SuccessMessage"] = $"已重新建立並啟動研究任務 #{newSession.Id}（原主題：「{existing.Topic}」）。";
+            return RedirectToAction(nameof(Detail), new { id = newSession.Id });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "重新啟動研究紀錄 #{SessionId} 時發生錯誤。", id);
+            TempData["ErrorMessage"] = "重新啟動研究任務失敗（資料庫連線異常），請稍後再試。";
+            return RedirectToAction(nameof(Detail), new { id });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            TempData["ErrorMessage"] = $"找不到編號 #{id} 的研究紀錄，無需刪除。";
+            return RedirectToAction(nameof(History));
+        }
+
+        try
+        {
+            var deleted = await _historyService.DeleteSessionAsync(id, clientId, cancellationToken);
             if (deleted)
             {
                 TempData["SuccessMessage"] = $"已成功刪除研究紀錄 #{id}。";
@@ -214,9 +327,16 @@ public class ResearchController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ClearAll(CancellationToken cancellationToken)
     {
+        var clientId = _clientIdentityService.GetCurrentClientId();
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            TempData["SuccessMessage"] = "目前沒有可清除的歷史研究紀錄。";
+            return RedirectToAction(nameof(History));
+        }
+
         try
         {
-            var deletedCount = await _historyService.ClearAllHistoryAsync(cancellationToken);
+            var deletedCount = await _historyService.ClearAllHistoryAsync(clientId, cancellationToken);
             TempData["SuccessMessage"] = deletedCount > 0
                 ? $"已清除全部 {deletedCount} 筆歷史研究紀錄。"
                 : "目前沒有可清除的歷史研究紀錄。";

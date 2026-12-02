@@ -58,12 +58,12 @@ public class MarkdownReportRenderer : IMarkdownReportRenderer
 
                 var existingClass = table.GetAttributeValue("class", string.Empty);
                 var tableClass = string.IsNullOrWhiteSpace(existingClass)
-                    ? "table table-bordered table-striped table-sm align-middle mb-0"
-                    : $"{existingClass} table table-bordered table-striped table-sm align-middle mb-0";
+                    ? "report-table w-full border-collapse text-sm text-left"
+                    : $"{existingClass} report-table w-full border-collapse text-sm text-left";
                 table.SetAttributeValue("class", tableClass);
 
                 var wrapper = doc.CreateElement("div");
-                wrapper.SetAttributeValue("class", "table-responsive my-3");
+                wrapper.SetAttributeValue("class", "overflow-x-auto my-4 rounded-lg border border-slate-200");
                 table.ParentNode.InsertBefore(wrapper, table);
                 table.Remove();
                 wrapper.AppendChild(table);

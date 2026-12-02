@@ -58,12 +58,12 @@ public static class ResearchEnumExtensions
 
     public static string ToBadgeClass(this ResearchStatus status) => status switch
     {
-        ResearchStatus.Pending => "bg-secondary",
-        ResearchStatus.Running => "bg-primary",
-        ResearchStatus.Completed => "bg-success",
-        ResearchStatus.PartiallyCompleted => "bg-warning text-dark",
-        ResearchStatus.Failed => "bg-danger",
-        _ => "bg-secondary"
+        ResearchStatus.Pending => "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300",
+        ResearchStatus.Running => "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-300",
+        ResearchStatus.Completed => "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-300",
+        ResearchStatus.PartiallyCompleted => "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300",
+        ResearchStatus.Failed => "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-300",
+        _ => "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300"
     };
 
     public static string ToDisplayName(this ResearchStage stage) => stage switch
@@ -100,10 +100,11 @@ public static class ResearchEnumExtensions
 
     public static string ToBadgeClass(this CredibilityLevel level) => level switch
     {
-        CredibilityLevel.High => "bg-success",
-        CredibilityLevel.Medium => "bg-warning text-dark",
-        CredibilityLevel.Low => "bg-danger",
-        _ => "bg-secondary"
+        CredibilityLevel.High => "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-300",
+        CredibilityLevel.Medium => "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-300",
+        CredibilityLevel.Low => "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-300",
+        CredibilityLevel.Unassessed => "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300",
+        _ => "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300"
     };
 
     public static string ToDisplayName(this SourceFetchStatus status) => status switch

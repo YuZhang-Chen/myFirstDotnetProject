@@ -6,6 +6,8 @@ public class ResearchSession
 {
     public int Id { get; set; }
 
+    public string ClientId { get; set; } = string.Empty;
+
     public string Topic { get; set; } = string.Empty;
 
     public ResearchStatus Status { get; set; } = ResearchStatus.Pending;

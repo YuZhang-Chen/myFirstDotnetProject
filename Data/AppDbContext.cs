@@ -33,6 +33,11 @@ public class AppDbContext : DbContext
             entity.Property(e => e.Id)
                 .HasColumnName("id");
 
+            entity.Property(e => e.ClientId)
+                .HasColumnName("client_id")
+                .HasMaxLength(128)
+                .IsRequired();
+
             entity.Property(e => e.Topic)
                 .HasColumnName("topic")
                 .HasMaxLength(300)
@@ -71,6 +76,10 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => e.CreatedAt)
                 .IsDescending()
                 .HasDatabaseName("ix_research_sessions_created_at");
+
+            entity.HasIndex(e => new { e.ClientId, e.CreatedAt })
+                .IsDescending(false, true)
+                .HasDatabaseName("ix_research_sessions_client_id_created_at");
         });
 
         modelBuilder.Entity<ResearchSource>(entity =>

@@ -1,4 +1,5 @@
 using myFirstDotnetProject.Orchestrator.Interfaces;
+using myFirstDotnetProject.Services.Interfaces;
 
 namespace myFirstDotnetProject.Orchestrator;
 
@@ -20,7 +21,26 @@ public class ResearchWorkerService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation("ResearchWorkerService 已啟動，等待研究任務進入佇列。");
+        _logger.LogInformation("ResearchWorkerService 已啟動，正在檢查中斷的研究任務並等待佇列。");
+
+        try
+        {
+            using var recoveryScope = _scopeFactory.CreateScope();
+            var historyService = recoveryScope.ServiceProvider.GetRequiredService<IResearchHistoryService>();
+            var recoveredCount = await historyService.RecoverInterruptedSessionsAsync(stoppingToken);
+            if (recoveredCount > 0)
+            {
+                _logger.LogInformation("已完成啟動復原，共標記 {Count} 筆先前中斷的研究任務。", recoveredCount);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "啟動時復原中斷研究任務失敗（資料庫可能尚未就緒），將於佇列啟動後繼續運作。");
+        }
 
         while (!stoppingToken.IsCancellationRequested)
         {
