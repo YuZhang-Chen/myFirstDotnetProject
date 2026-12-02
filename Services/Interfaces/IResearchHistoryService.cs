@@ -5,6 +5,8 @@ namespace myFirstDotnetProject.Services.Interfaces;
 
 public interface IResearchHistoryService
 {
+    Task<bool> CanConnectAsync(CancellationToken cancellationToken = default);
+
     Task<ResearchSession> CreateSessionAsync(string topic, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ResearchHistoryItemViewModel>> GetHistoryAsync(int? take = null, CancellationToken cancellationToken = default);

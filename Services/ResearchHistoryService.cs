@@ -18,6 +18,11 @@ public class ResearchHistoryService : IResearchHistoryService
         _logger = logger;
     }
 
+    public Task<bool> CanConnectAsync(CancellationToken cancellationToken = default)
+    {
+        return _dbContext.Database.CanConnectAsync(cancellationToken);
+    }
+
     public async Task<ResearchSession> CreateSessionAsync(string topic, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(topic);

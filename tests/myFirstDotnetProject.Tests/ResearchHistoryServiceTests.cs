@@ -20,6 +20,17 @@ public class ResearchHistoryServiceTests
     }
 
     [Fact]
+    public async Task CanConnectAsync_ShouldReturnTrueForInMemoryDatabase()
+    {
+        await using var context = CreateInMemoryContext();
+        var service = new ResearchHistoryService(context, NullLogger<ResearchHistoryService>.Instance);
+
+        var canConnect = await service.CanConnectAsync();
+
+        Assert.True(canConnect);
+    }
+
+    [Fact]
     public async Task CreateSessionAsync_ShouldTrimTopicAndSetInitialPendingState()
     {
         await using var context = CreateInMemoryContext();

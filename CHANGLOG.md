@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Refactor - MVC 分層優化
+- 移除 `Controllers/HomeController.cs` 對 `AppDbContext` 的直接依賴，改由 `IResearchHistoryService` 檢查資料庫連線狀態，落實 Controller 不直接接觸資料庫的分層原則
+- 於 `IResearchHistoryService` / `ResearchHistoryService` 新增 `CanConnectAsync` 方法，並於 `ResearchHistoryServiceTests` 補齊對應單元測試
+
 ### Phase 5 - 實作 Analysis Agent
 - 新增 `Options/AnalysisOptions.cs` 與 `appsettings.json` 之 `Analysis` 組態區段，並擴充 `AgentContracts.cs`（`AnalysisResult.RecentDevelopments` 與 `AnalyzedSourceItem` 可信度依據與重複對應索引）
 - 建立 `Services/Analysis/` 確定性前處理模組：實作 `ICredibilityEvaluator` / `CredibilityEvaluator`（網域權威、來源類型、時效性與完整度多維評分及 LLM 校準護欄）與 `ISourceDeduplicator` / `SourceDeduplicator`（URL 正規化、標題媒體後綴清理與中英文 2-gram/Token Jaccard 相似度三層去重）
