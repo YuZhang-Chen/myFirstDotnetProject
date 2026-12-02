@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using DotNetEnv;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -9,6 +10,9 @@ using myFirstDotnetProject.Options;
 using myFirstDotnetProject.Orchestrator;
 using myFirstDotnetProject.Orchestrator.Interfaces;
 using myFirstDotnetProject.Services;
+using myFirstDotnetProject.Services.DataSources.Collectors;
+using myFirstDotnetProject.Services.DataSources.Interfaces;
+using myFirstDotnetProject.Services.DataSources.WebSearch;
 using myFirstDotnetProject.Services.HealthChecks;
 using myFirstDotnetProject.Services.Interfaces;
 
@@ -38,6 +42,53 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // LLM 與 Multi-Agent 設定與服務註冊
 builder.Services.Configure<LlmOptions>(builder.Configuration.GetSection(LlmOptions.SectionName));
 builder.Services.AddSingleton<ILlmClientService, LlmClientService>();
+
+// Phase 4 資料來源蒐集設定與具韌性之 HttpClient / Collector 註冊
+builder.Services.Configure<ResearchDataSourcesOptions>(
+    builder.Configuration.GetSection(ResearchDataSourcesOptions.SectionName));
+var dataSourcesConfig = builder.Configuration
+    .GetSection(ResearchDataSourcesOptions.SectionName)
+    .Get<ResearchDataSourcesOptions>() ?? new ResearchDataSourcesOptions();
+
+var httpTimeoutSeconds = Math.Clamp(dataSourcesConfig.HttpTimeoutSeconds, 5, 60);
+var httpUserAgent = string.IsNullOrWhiteSpace(dataSourcesConfig.UserAgent)
+    ? "SAPIntelligenceHub/1.0"
+    : dataSourcesConfig.UserAgent;
+
+void RegisterDataSourceHttpClient(string clientName)
+{
+    builder.Services.AddHttpClient(clientName, client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(httpTimeoutSeconds);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(httpUserAgent);
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        AutomaticDecompression = DecompressionMethods.All
+    })
+    .AddStandardResilienceHandler(options =>
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(httpTimeoutSeconds);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(httpTimeoutSeconds * 2 + 5);
+        options.Retry.MaxRetryAttempts = 2;
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(Math.Max(httpTimeoutSeconds * 2 + 5, 30));
+    });
+}
+
+RegisterDataSourceHttpClient(SapHelpPortalCollector.HttpClientName);
+RegisterDataSourceHttpClient(SapRssSourceCollector.HttpClientName);
+RegisterDataSourceHttpClient(StackOverflowSourceCollector.HttpClientName);
+RegisterDataSourceHttpClient(YouTubeSourceCollector.HttpClientName);
+RegisterDataSourceHttpClient(TavilyWebSearchClient.HttpClientName);
+
+builder.Services.AddSingleton<IWebSearchClient, TavilyWebSearchClient>();
+
+builder.Services.AddScoped<ISourceCollector, SapHelpPortalCollector>();
+builder.Services.AddScoped<ISourceCollector, SapRssSourceCollector>();
+builder.Services.AddScoped<ISourceCollector, StackOverflowSourceCollector>();
+builder.Services.AddScoped<ISourceCollector, GoogleNewsRssCollector>();
+builder.Services.AddScoped<ISourceCollector, YouTubeSourceCollector>();
+builder.Services.AddScoped<ISourceCollector, WebSearchSourceCollector>();
 
 builder.Services.AddScoped<IResearchHistoryService, ResearchHistoryService>();
 builder.Services.AddScoped<IResearchAgent, ResearchAgent>();

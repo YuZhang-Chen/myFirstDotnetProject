@@ -41,8 +41,9 @@
 
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
-    <div class="alert alert-danger" role="alert">
-        <strong>錯誤訊息：</strong>@Model.ErrorMessage
+    var isPartialWarning = Model.Status == ResearchStatus.PartiallyCompleted;
+    <div class="alert @(isPartialWarning ? "alert-warning" : "alert-danger")" role="alert">
+        <strong>@(isPartialWarning ? "部分來源提醒：" : "錯誤訊息：")</strong>@Model.ErrorMessage
     </div>
 }
 

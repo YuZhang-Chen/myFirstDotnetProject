@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+### Phase 4 - 實作 Research Agent 資料蒐集
+- 安裝 `System.ServiceModel.Syndication`、`HtmlAgilityPack` 與 `Microsoft.Extensions.Http.Resilience`，並新增 `Options/ResearchDataSourcesOptions.cs`、`appsettings.json` 與 `.env.example` 資料來源組態
+- 建立資料來源抽象介面（`ISourceCollector`、`IWebSearchClient`）與共用工具（`SourceUrlClassifier`、`HtmlSnippetCleaner`、`SourceQueryBuilder`）
+- 實作 Tavily 網路搜尋引擎用戶端（`TavilyWebSearchClient`），並透過 `IWebSearchClient` 介面保留未來抽換擴充彈性
+- 實作六大 SAP 資料來源蒐集器：`SapHelpPortalCollector`、`SapRssSourceCollector`、`StackOverflowSourceCollector`、`GoogleNewsRssCollector`、`YouTubeSourceCollector`（YouTube Data API v3 / 搜尋 API / 官方頻道 RSS 三層降級）與 `WebSearchSourceCollector`
+- 重構 `ResearchAgent` 為平行多來源真實蒐集引擎，實作跨來源 URL 去重、FR09 近期資料優先與歷史補充、FR10 單一來源失敗容錯隔離，並更新 `ResearchOrchestrator`、`Program.cs`（含 Polly 韌性 HttpClient）與 `Views/Research/Detail.cshtml` 部分失敗提醒樣式
+- 新增 `SourceUtilitiesTests`、`SourceCollectorsTests`、`ResearchAgentTests` 與 `DataSourcesIntegrationTests`，通過 45 項離線單元測試與免金鑰真實公開來源整合測試
+
 ### Phase 3 - 串接 LLM API，建立 Agent 架構
 - 於 `docker-compose.yml` 新增 `pgadmin`（`dpage/pgadmin4`）Web 資料庫管理介面與持久化 Volume，並更新 `.env.example` 與 `README.md`
 - 安裝 `Microsoft.Extensions.AI`、`Microsoft.Extensions.AI.OpenAI`（v11.0.1）、`Azure.AI.OpenAI`（v2.1.0）、`Google.GenAI`（v2.2.0）與 `DotNetEnv`，新增 `Options/LlmOptions.cs` 支援 Azure OpenAI、Google AI Studio 原生 Gemini（含 Function Calling）、vLLM、OpenAI 與 OpenRouter 切換

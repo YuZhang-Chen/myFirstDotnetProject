@@ -79,9 +79,12 @@ public class ResearchOrchestrator : IResearchOrchestrator
 
             if (collection.Sources.Count == 0)
             {
+                var failureDetail = collection.FailedSourceNotes.Count > 0
+                    ? $"（失敗來源：{string.Join("；", collection.FailedSourceNotes)}）"
+                    : string.Empty;
                 await MarkFailedAsync(
                     session,
-                    "找不到足夠的 SAP 相關資料，系統不產生不實結論，請嘗試調整或補充研究主題關鍵字。");
+                    $"找不到足夠的 SAP 相關資料，系統不產生不實結論，請嘗試調整或補充研究主題關鍵字。{failureDetail}");
                 return;
             }
 
