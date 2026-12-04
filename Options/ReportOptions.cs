@@ -32,7 +32,7 @@ public class ReportOptions
     /// <summary>
     /// PDF 匯出備援字體清單。
     /// </summary>
-    public List<string> PdfFallbackFontFamilies { get; set; } = ["Noto Sans TC", "Segoe UI"];
+    public List<string> PdfFallbackFontFamilies { get; set; } = ["Noto Sans CJK TC", "Noto Sans TC", "Segoe UI"];
 
     /// <summary>
     /// 選填：自訂字體檔案路徑（.ttf / .otf），供 Linux 或 Docker 容器環境載入中文字體使用。

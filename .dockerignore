@@ -1,0 +1,35 @@
+# Build & IDE artifacts
+**/bin/
+**/obj/
+artifacts/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+
+# Version control & CI
+.git/
+.gitignore
+.github/
+
+# Tests & test outputs
+tests/
+TestResults/
+
+# Secrets & local environment files
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+
+# Non-runtime documentation & local notes
+*.docx
+AGENT.md
+docs/
+PLAN.md
+CHANGLOG.md
+README.md
+docker-compose.yml
+Dockerfile
+.dockerignore

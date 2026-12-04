@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Offline Tests (.NET 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Traditional Chinese CJK font for QuestPDF tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk fontconfig
+          fc-cache -fv
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore dependencies
+        run: dotnet restore tests/myFirstDotnetProject.Tests/myFirstDotnetProject.Tests.csproj
+
+      - name: Build (Release)
+        run: dotnet build tests/myFirstDotnetProject.Tests/myFirstDotnetProject.Tests.csproj --configuration Release --no-restore
+
+      - name: Run offline unit & end-to-end tests
+        run: >
+          dotnet test tests/myFirstDotnetProject.Tests/myFirstDotnetProject.Tests.csproj
+          --configuration Release
+          --no-build
+          --filter "Category!=Integration"
+          --results-directory TestResults
+          --logger "trx;LogFileName=test-results.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults/test-results.trx
+          retention-days: 14
+
+  docker-build:
+    name: Verify Docker Image Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build-and-test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t sap-intelligence-hub:ci .
+
+      - name: Verify Traditional Chinese CJK font in image
+        run: docker run --rm --entrypoint fc-list sap-intelligence-hub:ci :lang=zh-tw | grep -i "Noto Sans CJK"

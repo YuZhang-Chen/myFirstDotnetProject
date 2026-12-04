@@ -38,7 +38,13 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    options.UseNpgsql(connectionString);
+    options.UseNpgsql(connectionString, npgsql =>
+    {
+        npgsql.EnableRetryOnFailure(
+            maxRetryCount: 5,
+            maxRetryDelay: TimeSpan.FromSeconds(5),
+            errorCodesToAdd: null);
+    });
     if (builder.Environment.IsDevelopment())
     {
         options.EnableDetailedErrors();
@@ -130,6 +136,33 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+// 若啟用容器／部署環境自動套用 Migration（預設關閉，不影響本機開發與離線測試）
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (dbContext.Database.IsRelational())
+    {
+        var startupLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("StartupMigration");
+        const int maxAttempts = 5;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                startupLogger.LogInformation("正在自動套用 EF Core 資料庫 Migration（第 {Attempt}/{MaxAttempts} 次）...", attempt, maxAttempts);
+                await dbContext.Database.MigrateAsync();
+                startupLogger.LogInformation("EF Core 資料庫 Migration 套用完成。");
+                break;
+            }
+            catch (Exception ex) when (attempt < maxAttempts)
+            {
+                startupLogger.LogWarning(ex, "資料庫尚未完全就緒，將於 2 秒後重試套用 Migration（第 {Attempt}/{MaxAttempts} 次）。", attempt, maxAttempts);
+                await Task.Delay(TimeSpan.FromSeconds(2));
+            }
+        }
+    }
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -138,7 +171,10 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (!app.Configuration.GetValue<bool>("DisableHttpsRedirection"))
+{
+    app.UseHttpsRedirection();
+}
 app.UseRouting();
 
 app.UseAuthorization();

@@ -158,7 +158,7 @@ public class QuestPdfReportExporter : IReportPdfExporter
             {
                 sb.Append('_');
             }
-            else if (!invalidChars.Contains(ch) && ch is not '/' and not '\\' and not ':')
+            else if (!invalidChars.Contains(ch) && ch is not ('/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|'))
             {
                 sb.Append(ch);
             }
@@ -189,9 +189,21 @@ public class QuestPdfReportExporter : IReportPdfExporter
             ? "Microsoft JhengHei"
             : _options.PdfFontFamily.Trim();
 
-        // QuestPDF 2024.3+ 內建自動字體 Fallback 機制，指定主要中文字體後可自動補齊英文與符號字形
+        var fontFamilies = new List<string> { primaryFont };
+        foreach (var fallback in _options.PdfFallbackFontFamilies ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(fallback))
+            {
+                var trimmed = fallback.Trim();
+                if (!fontFamilies.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+                {
+                    fontFamilies.Add(trimmed);
+                }
+            }
+        }
+
         return TextStyle.Default
-            .FontFamily(primaryFont)
+            .FontFamily(fontFamilies.ToArray())
             .FontSize(10)
             .LineHeight(1.45f)
             .FontColor("#1F2937");

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## [1.0.0] - 2026-12-04
+
+### Delivery - 容器化打包、CI 品質閘門與 v1.0.0 版本凍結
+- 新增 Multi-stage `Dockerfile`（內建 `fonts-noto-cjk` 繁體中文字型支援、非 root 執行與 `/health` 健康檢查）與 `.dockerignore`
+- 更新 `Program.cs` 新增選配組態 `Database:ApplyMigrationsOnStartup`（容器啟動時自動套用 EF Core Migration）與 `DisableHttpsRedirection`（容器 HTTP 8080 模式免重導警告），不影響既有本機開發與自動化測試
+- 更新 `docker-compose.yml` 納入 `web` 服務支援一鍵全端啟動（PostgreSQL + Web App + pgAdmin），並於 `.env.example` 補齊 `APP_PORT` 與 `ConnectionStrings__DefaultConnection` 範本
+- 新增 GitHub Actions CI 工作流程 `.github/workflows/ci.yml`，自動執行 .NET 10 Release 建置、離線自動化測試（含 `.trx` 報表留存）與 Docker 映像建置驗證
+- 新增 `docs/RELEASE_v1.0.0.md` 正式交付文件（含 Release Notes、AC01–AC12 驗收對照、第 11 節定案紀錄、Known Limitations 與 `v1.0.0` Tag 流程）並更新 `README.md` Docker 一鍵啟動說明
+- 修復 Linux 跨平台 PDF 匯出與檔名清理相容性：`QuestPdfReportExporter` 正式串接 `PdfFallbackFontFamilies`（`Noto Sans CJK TC`）字型回退鏈並統一過濾跨平台不安全檔名字元
+
 ### UI - 系統健康狀態改為 Dialog 彈窗呈現
 - 更新 `Views/Shared/_Layout.cshtml` 與 `Views/Home/Index.cshtml`，將導覽列（桌面／手機版）及首頁狀態卡片之「系統健康狀態」按鈕改為開啟原生 `<dialog>` 彈窗，不再另開新分頁
 - 於 `wwwroot/js/site.js` 新增 `/health` 即時載入邏輯，顯示整體健康狀態、各項檢查項目（PostgreSQL 資料庫、LLM 服務設定、回應時間與說明）、可摺疊原始 JSON 回應，並支援「重新檢查」與點擊背景遮罩關閉
