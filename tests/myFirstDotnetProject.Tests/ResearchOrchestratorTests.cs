@@ -190,6 +190,61 @@ public class ResearchOrchestratorTests
         Assert.Contains("分析階段發生未預期錯誤", updated.ErrorMessage);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_WhenAllAgentsSucceed_ShouldReportStageAndProgressInOrder()
+    {
+        await using var context = CreateInMemoryContext();
+        var session = new ResearchSession { Topic = "SAP S/4HANA Clean Core 進度追蹤" };
+        context.ResearchSessions.Add(session);
+        await context.SaveChangesAsync();
+
+        var snapshots = new List<(ResearchStage Stage, int Progress, ResearchStatus Status)>();
+
+        async Task RecordSnapshotAsync()
+        {
+            var current = await context.ResearchSessions
+                .AsNoTracking()
+                .FirstAsync(s => s.Id == session.Id);
+            snapshots.Add((current.CurrentStage, current.ProgressPercentage, current.Status));
+        }
+
+        var orchestrator = new ResearchOrchestrator(
+            context,
+            new StubLlmClientService(),
+            new StubResearchAgent(hasPartialFailures: false, onCollect: RecordSnapshotAsync),
+            new StubAnalysisAgent(onAnalyze: RecordSnapshotAsync),
+            new StubReportAgent(onGenerate: RecordSnapshotAsync),
+            NullLogger<ResearchOrchestrator>.Instance);
+
+        await orchestrator.ExecuteAsync(session.Id);
+
+        Assert.Equal(
+            [
+                (ResearchStage.CollectingData, 35, ResearchStatus.Running),
+                (ResearchStage.AnalyzingData, 60, ResearchStatus.Running),
+                (ResearchStage.GeneratingReport, 85, ResearchStatus.Running)
+            ],
+            snapshots);
+
+        var finalSession = await context.ResearchSessions
+            .AsNoTracking()
+            .FirstAsync(s => s.Id == session.Id);
+        var finalSnapshot = (finalSession.CurrentStage, finalSession.ProgressPercentage, finalSession.Status);
+        Assert.Equal((ResearchStage.Completed, 100, ResearchStatus.Completed), finalSnapshot);
+
+        var progressSequence = snapshots
+            .Select(s => s.Progress)
+            .Append(finalSnapshot.ProgressPercentage)
+            .ToList();
+
+        for (var i = 1; i < progressSequence.Count; i++)
+        {
+            Assert.True(
+                progressSequence[i] > progressSequence[i - 1],
+                $"預期進度百分比嚴格遞增，但索引 {i - 1} ({progressSequence[i - 1]}%) 到索引 {i} ({progressSequence[i]}%) 未遞增。");
+        }
+    }
+
     private sealed class StubLlmClientService : ILlmClientService
     {
         public bool IsConfigured => true;
@@ -255,11 +310,21 @@ public class ResearchOrchestratorTests
     private sealed class StubResearchAgent : IResearchAgent
     {
         private readonly bool _hasPartialFailures;
+        private readonly Func<Task>? _onCollect;
 
-        public StubResearchAgent(bool hasPartialFailures) => _hasPartialFailures = hasPartialFailures;
-
-        public Task<ResearchCollectionResult> CollectAsync(ResearchPlan plan, CancellationToken cancellationToken = default)
+        public StubResearchAgent(bool hasPartialFailures, Func<Task>? onCollect = null)
         {
+            _hasPartialFailures = hasPartialFailures;
+            _onCollect = onCollect;
+        }
+
+        public async Task<ResearchCollectionResult> CollectAsync(ResearchPlan plan, CancellationToken cancellationToken = default)
+        {
+            if (_onCollect is not null)
+            {
+                await _onCollect();
+            }
+
             var sources = new List<CollectedSourceDraft>
             {
                 new(
@@ -275,40 +340,58 @@ public class ResearchOrchestratorTests
                 ? ["YouTube 來源暫時無法存取"]
                 : [];
 
-            return Task.FromResult(new ResearchCollectionResult(sources, failedNotes, _hasPartialFailures));
+            return new ResearchCollectionResult(sources, failedNotes, _hasPartialFailures);
         }
     }
 
     private sealed class StubAnalysisAgent : IAnalysisAgent
     {
-        public Task<AnalysisResult> AnalyzeAsync(
+        private readonly Func<Task>? _onAnalyze;
+
+        public StubAnalysisAgent(Func<Task>? onAnalyze = null) => _onAnalyze = onAnalyze;
+
+        public async Task<AnalysisResult> AnalyzeAsync(
             ResearchPlan plan,
             ResearchCollectionResult collection,
             CancellationToken cancellationToken = default)
         {
+            if (_onAnalyze is not null)
+            {
+                await _onAnalyze();
+            }
+
             var analyzed = collection.Sources
                 .Select(s => new AnalyzedSourceItem(s, CredibilityLevel.High, false, "官方高可信度文件摘要"))
                 .ToList();
 
-            return Task.FromResult(new AnalysisResult(
+            return new AnalysisResult(
                 analyzed,
                 "執行摘要內容",
                 ["關鍵發現 A"],
                 "技術分析內容",
                 "技術比較內容",
-                "趨勢分析內容"));
+                "趨勢分析內容");
         }
     }
 
     private sealed class StubReportAgent : IReportAgent
     {
-        public Task<ReportResult> GenerateReportAsync(
+        private readonly Func<Task>? _onGenerate;
+
+        public StubReportAgent(Func<Task>? onGenerate = null) => _onGenerate = onGenerate;
+
+        public async Task<ReportResult> GenerateReportAsync(
             ResearchPlan plan,
             AnalysisResult analysis,
             CancellationToken cancellationToken = default)
         {
+            if (_onGenerate is not null)
+            {
+                await _onGenerate();
+            }
+
             var markdown = $"# {plan.NormalizedTopic} 研究報告\n\n## 執行摘要\n{analysis.ExecutiveSummary}";
-            return Task.FromResult(new ReportResult(markdown, ["執行摘要"]));
+            return new ReportResult(markdown, ["執行摘要"]);
         }
     }
 

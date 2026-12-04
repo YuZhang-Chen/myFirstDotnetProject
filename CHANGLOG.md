@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog and this project adheres to Semantic Versioning.
 
+## [1.0.1] - 2026-12-04
+
+### Docs - 系統設計文件、使用案例規格與需求追溯矩陣
+- 新增 `docs/UML.md` 系統設計說明（使用案例圖、系統架構圖、ER 模型、Agent 類別圖、循序圖、狀態圖、部署圖），以 `docs/images/uml/*.png` 呈現並附 Mermaid 文字版
+- 新增 `docs/USE_CASES.md` 使用案例規格（UC01–UC09，含主要／替代／例外流程與業務規則）
+- 新增 `docs/TRACEABILITY.md` 需求追溯矩陣（UR→FR→UC、FR01–FR26、NFR01–NFR10、例外處理、AC01–AC12 對應實作與測試）並記錄人工驗收結果
+
+### Test - FR22 進度百分比順序驗證
+- 新增 `ResearchOrchestratorTests.ExecuteAsync_WhenAllAgentsSucceed_ShouldReportStageAndProgressInOrder`，驗證各 Agent 執行時的階段與百分比依序為 35、60、85，最終 100 且嚴格遞增
+- 測試替身 `StubResearchAgent`／`StubAnalysisAgent`／`StubReportAgent` 新增選用回呼參數，不影響既有測試
+
 ## [1.0.0] - 2026-12-04
 
 ### Delivery - 容器化打包、CI 品質閘門與 v1.0.0 版本凍結
